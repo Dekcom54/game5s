@@ -235,414 +235,26 @@
                         <i class="fa-solid fa-arrow-left"></i>
                     </button>
                     <div>
-                        <h1 class="text-lg sm:text-xl font-extrabold text-[#2C431C] leading-tight flex items-center gap-2">
-                            <span>แผงควบคุมเกมจับคู่ 5ส.</span>
-                            <span id="host-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FEF3E2] text-[#B86308]">
-                                <span class="w-2 h-2 rounded-full bg-[#F7941D] animate-pulse"></span>
-                                กำลังสร้างห้อง...
-                            </span>
-                        </h1>
-                        <p class="text-xs text-[#5A6D4A]">รหัสห้อง: <strong id="header-room-code" class="text-[#516E32] text-sm tracking-wider">----</strong></p>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-2 flex-wrap">
-                    <button id="btn-sound-toggle" onclick="toggleSound()" class="px-3 py-2 rounded-xl bg-[#F4F7F0] hover:bg-[#E4EED9] text-[#2C431C] text-sm font-medium transition-colors cursor-pointer" title="เปิด/ปิดเสียง">
-                        <i class="fa-solid fa-volume-high mr-1 text-[#72934C]"></i> <span class="hidden sm:inline">เสียง: เปิด</span>
-                    </button>
-                    <button onclick="openModal('modal-answers')" class="px-3 py-2 rounded-xl bg-[#EDF3E6] hover:bg-[#DCE9CE] text-[#2C431C] text-sm font-semibold transition-colors cursor-pointer">
-                        <i class="fa-solid fa-book-open mr-1 text-[#516E32]"></i> เฉลย 5ส.
-                    </button>
-                    <button onclick="openModal('modal-github')" class="px-3 py-2 rounded-xl bg-[#2C431C] hover:bg-[#1E2F12] text-white text-sm font-semibold transition-colors cursor-pointer">
-                        <i class="fa-brands fa-github mr-1"></i> วิธีอัปขึ้น GitHub
-                    </button>
-                </div>
-            </div>
-        </header>
-
-        <!-- Host Main Dashboard -->
-        <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-            
-            <!-- Left Column: QR Code & Controls (5 cols on lg) -->
-            <div class="lg:col-span-5 flex flex-col gap-5">
-                
-                <!-- Game Timer & Big Control Card -->
-                <div class="bg-white rounded-3xl shadow-md border border-[#D4E2C4] p-6 text-center">
-                    <div class="flex items-center justify-between mb-3">
-                        <span class="text-xs font-bold uppercase tracking-wider text-[#6E825E]">สถานะเกม</span>
-                        <span id="host-phase-label" class="px-3 py-1 rounded-full text-xs font-bold bg-[#EDF3E6] text-[#3B5423]">รอผู้เล่นสแกน QR</span>
-                    </div>
-
-                    <!-- Big Timer Display -->
-                    <div class="my-4 py-4 px-6 rounded-2xl bg-[#2C431C] text-white shadow-inner relative overflow-hidden">
-                        <div class="text-xs text-[#C6DAA9] font-medium mb-1">เวลานับถอยหลัง</div>
-                        <div id="host-timer-display" class="text-6xl sm:text-7xl font-black tracking-tight tabular-nums text-white">01:00</div>
-                        <div class="w-full h-2 bg-[#1D2D12] rounded-full mt-4 overflow-hidden">
-                            <div id="host-timer-bar" class="h-full bg-gradient-to-r from-[#F7941D] to-[#A3C27A] transition-all duration-1000 w-full"></div>
-                        </div>
-                    </div>
-
-                    <!-- Timer Duration Selector (Only active in lobby) -->
-                    <div id="host-time-selector" class="flex items-center justify-center gap-2 mb-5 flex-wrap">
-                        <span class="text-xs font-semibold text-[#5A6D4A] mr-1">ตั้งเวลา:</span>
-                        <button onclick="setGameDuration(30)" class="dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-[#D4E2C4] bg-[#F4F7F0] text-[#2C431C] hover:bg-[#EDF3E6] hover:border-[#72934C] cursor-pointer" data-sec="30">30 วิ</button>
-                        <button onclick="setGameDuration(60)" class="dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border-2 border-[#72934C] bg-[#EDF3E6] text-[#2C431C] cursor-pointer" data-sec="60">60 วิ</button>
-                        <button onclick="setGameDuration(90)" class="dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-[#D4E2C4] bg-[#F4F7F0] text-[#2C431C] hover:bg-[#EDF3E6] hover:border-[#72934C] cursor-pointer" data-sec="90">90 วิ</button>
-                        <button onclick="setGameDuration(120)" class="dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-[#D4E2C4] bg-[#F4F7F0] text-[#2C431C] hover:bg-[#EDF3E6] hover:border-[#72934C] cursor-pointer" data-sec="120">2 นาที</button>
-                    </div>
-
-                    <!-- Action Buttons -->
-                    <div class="flex flex-col sm:flex-row gap-3">
-                        <button id="btn-start-game" onclick="hostStartGame()" class="flex-1 py-4 px-6 rounded-2xl bg-gradient-to-r from-[#F7941D] to-[#E57D0B] hover:from-[#E58310] hover:to-[#CF6E06] text-white font-extrabold text-lg shadow-lg shadow-[#F7941D]/30 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-play"></i>
-                            <span>เริ่มเกม (เปิดป้าย!)</span>
-                        </button>
-                        <button id="btn-reset-game" onclick="hostResetGame()" class="py-4 px-5 rounded-2xl bg-[#E4EED9] hover:bg-[#D3E3C2] text-[#2C431C] font-bold text-base active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-rotate-right"></i>
-                            <span>รอบใหม่</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- QR Code Card -->
-                <div class="bg-white rounded-3xl shadow-md border border-[#D4E2C4] p-6 text-center">
-                    <h2 class="text-lg font-bold text-[#2C431C] mb-1">
-                        <i class="fa-solid fa-qrcode text-[#72934C] mr-1.5"></i>สแกน QR Code เพื่อเข้าร่วมเกม
-                    </h2>
-                    <p class="text-xs text-[#5A6D4A] mb-4">ผู้เล่นใช้กล้องมือถือสแกนเพื่อเข้าสู่ระบบและรอรับป้าย 5ส.</p>
-                    
-                    <div class="inline-block p-4 bg-white rounded-2xl border-2 border-dashed border-[#95B073] shadow-sm mb-4">
-                        <div id="qrcode" class="w-48 h-48 flex items-center justify-center">
-                            <i class="fa-solid fa-spinner fa-spin text-3xl text-[#72934C]"></i>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center justify-center gap-2 mb-3">
-                        <span class="text-sm text-[#5A6D4A]">รหัสห้อง:</span>
-                        <span id="qr-room-code" class="text-2xl font-black tracking-widest text-[#2C431C] bg-[#EDF3E6] px-4 py-1 rounded-xl border border-[#C5D8B0]">----</span>
-                    </div>
-
-                    <div class="flex flex-wrap justify-center gap-2">
-                        <button onclick="copyJoinLink()" class="px-4 py-2 rounded-xl bg-[#F4F7F0] hover:bg-[#E4EED9] text-[#2C431C] text-xs font-semibold transition-colors cursor-pointer">
-                            <i class="fa-regular fa-copy mr-1 text-[#72934C]"></i> คัดลอกลิงก์เข้าเล่น
-                        </button>
-                        <button onclick="openSimulatorModal()" class="px-4 py-2 rounded-xl bg-[#FEF3E2] hover:bg-[#FDE5C2] text-[#B86308] border border-[#F7C582] text-xs font-semibold transition-colors cursor-pointer">
-                            <i class="fa-solid fa-mobile-screen mr-1"></i> ทดลองจำลองมือถือผู้เล่น
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right Column: Live Players & Match Leaderboard (7 cols on lg) -->
-            <div class="lg:col-span-7 flex flex-col gap-5">
-                
-                <!-- Stats Row -->
-                <div class="grid grid-cols-3 gap-3 sm:gap-4">
-                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4] flex items-center gap-3">
-                        <div class="w-11 h-11 rounded-xl bg-[#EDF3E6] text-[#516E32] flex items-center justify-center text-xl shrink-0">
-                            <i class="fa-solid fa-users"></i>
-                        </div>
-                        <div>
-                            <div class="text-xs text-[#5A6D4A] font-medium">ผู้เข้าเล่น</div>
-                            <div id="stat-total-players" class="text-2xl font-extrabold text-[#2C431C]">0</div>
-                        </div>
-                    </div>
-                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4] flex items-center gap-3">
-                        <div class="w-11 h-11 rounded-xl bg-[#FEF3E2] text-[#F7941D] flex items-center justify-center text-xl shrink-0">
-                            <i class="fa-solid fa-handshake"></i>
-                        </div>
-                        <div>
-                            <div class="text-xs text-[#5A6D4A] font-medium">จับคู่สำเร็จ</div>
-                            <div id="stat-matched-pairs" class="text-2xl font-extrabold text-[#E07E0E]">0 คู่</div>
-                        </div>
-                    </div>
-                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4] flex items-center gap-3">
-                        <div class="w-11 h-11 rounded-xl bg-[#E4EED9] text-[#2C431C] flex items-center justify-center text-xl shrink-0">
-                            <i class="fa-solid fa-clone"></i>
-                        </div>
-                        <div>
-                            <div class="text-xs text-[#5A6D4A] font-medium">จำนวนคู่ทั้งหมด</div>
-                            <div id="stat-possible-pairs" class="text-2xl font-extrabold text-[#516E32]">0 คู่</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Odd Player Warning Banner -->
-                <div id="odd-player-warning" class="hidden bg-[#FEF3E2] border border-[#F7C582] text-[#8F4B05] px-4 py-3 rounded-2xl text-sm flex items-center gap-3">
-                    <i class="fa-solid fa-triangle-exclamation text-[#F7941D] text-lg"></i>
-                    <span>ขณะนี้จำนวนผู้เล่นเป็น <strong>เลขคี่</strong> แนะนำให้มีผู้เล่นเป็นเลขคู่เพื่อให้ทุกคนมีคู่จับครบพอดีครับ</span>
-                </div>
-
-                <!-- Matched Pairs Live Feed -->
-                <div id="host-matches-section" class="bg-white rounded-3xl shadow-md border border-[#D4E2C4] p-5">
-                    <div class="flex items-center justify-between mb-3">
-                        <h3 class="font-bold text-[#2C431C] flex items-center gap-2">
-                            <i class="fa-solid fa-trophy text-[#F7941D]"></i>
-                            <span>อันดับผู้จับคู่สำเร็จ (Live Leaderboard)</span>
-                        </h3>
-                        <span class="text-xs text-[#6E825E]">อัปเดตอัตโนมัติ</span>
-                    </div>
-                    <div id="host-leaderboard-list" class="space-y-2 max-h-56 overflow-y-auto pr-1">
-                        <div class="text-center py-6 text-[#6E825E] text-sm">
-                            ยังไม่มีผู้จับคู่สำเร็จ — เมื่อผู้เล่นหาคู่เจอและกรอกรหัสคู่ จะแสดงผลที่นี่ทันที
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Connected Players Grid -->
-                <div class="bg-white rounded-3xl shadow-md border border-[#D4E2C4] p-5 flex-1 flex flex-col">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                        <h3 class="font-bold text-[#2C431C] flex items-center gap-2">
-                            <i class="fa-solid fa-user-check text-[#72934C]"></i>
-                            <span>รายชื่อผู้เข้าเล่นในห้อง</span>
-                        </h3>
-                        <div class="flex items-center gap-2">
-                            <button onclick="addSimulatedPair()" class="px-3 py-1.5 rounded-xl bg-[#EDF3E6] hover:bg-[#DCE9CE] text-[#2C431C] text-xs font-semibold transition-colors cursor-pointer">
-                                <i class="fa-solid fa-robot mr-1 text-[#72934C]"></i> + เพิ่มผู้เล่นจำลอง (2 คน)
-                            </button>
-                            <button onclick="clearSimulatedPlayers()" class="px-2.5 py-1.5 rounded-xl bg-[#F4F7F0] hover:bg-[#E4EED9] text-[#5A6D4A] text-xs font-medium transition-colors cursor-pointer" title="ล้างผู้เล่นจำลอง">
-                                <i class="fa-solid fa-trash-can"></i>
-                            </button>
-                        </div>
-                    </div>
-                    
-                    <div id="host-players-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto max-h-80 pr-1">
-                        <!-- Empty State -->
-                        <div class="col-span-full text-center py-10 text-[#6E825E]">
-                            <i class="fa-solid fa-mobile-screen-button text-4xl mb-3 opacity-30 block"></i>
-                            <p class="text-sm font-medium">รอพนักงานสแกน QR Code เข้าสู่ห้องเกม...</p>
-                            <p class="text-xs mt-1">หรือกดปุ่ม "+ เพิ่มผู้เล่นจำลอง" เพื่อทดลองระบบได้เลย</p>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-        </main>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- 3. PLAYER MOBILE VIEW                                                 -->
-    <!-- ===================================================================== -->
-    <section id="view-player" class="hidden flex-1 flex flex-col min-h-screen bg-gradient-to-b from-[#72934C] via-[#5A7838] to-[#2C431C] text-white">
-        
-        <!-- Player Header -->
-        <header class="px-4 py-3 flex items-center justify-between border-b border-white/15 bg-[#2C431C]/90 backdrop-blur-md sticky top-0 z-30">
-            <div class="flex items-center gap-2">
-                <div class="w-8 h-8 rounded-lg bg-[#F7941D] text-white flex items-center justify-center font-black text-sm shadow">5ส</div>
-                <div>
-                    <div class="text-sm font-bold leading-tight">เกมจับคู่ป้าย 5ส.</div>
-                    <div id="player-connection-status" class="text-[11px] text-[#C6DAA9] flex items-center gap-1">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#C6DAA9]"></span>
-                        <span>ยังไม่เชื่อมต่อ</span>
-                    </div>
-                </div>
-            </div>
-            <div id="player-header-badge" class="hidden items-center gap-2">
-                <span class="text-xs text-[#D5E6BE]">รหัสของคุณ:</span>
-                <span id="player-my-code" class="px-2.5 py-1 rounded-lg bg-[#F7941D] text-white font-black text-sm tracking-wider shadow">---</span>
-            </div>
-        </header>
-
-        <!-- SUB-VIEW 3A: JOIN FORM -->
-        <div id="player-screen-join" class="flex-1 flex items-center justify-center p-5">
-            <div class="w-full max-w-sm bg-white text-[#2C431C] rounded-3xl p-6 shadow-2xl border-t-4 border-[#F7941D]">
-                <div class="text-center mb-6">
-                    <div class="w-16 h-16 rounded-2xl bg-[#EDF3E6] text-[#516E32] flex items-center justify-center text-3xl mx-auto mb-3">
-                        <i class="fa-solid fa-id-badge"></i>
-                    </div>
-                    <h2 class="text-2xl font-extrabold text-[#2C431C]">ลงทะเบียนเข้าเล่น</h2>
-                    <p class="text-sm text-[#5A6D4A] mt-1">กรอกชื่อของคุณเพื่อรับป้าย 5ส.</p>
-                </div>
-
-                <form onsubmit="handlePlayerJoin(event)" class="space-y-4">
-                    <div>
-                        <label class="block text-xs font-bold text-[#4B5E3C] mb-1.5">รหัสห้อง (4 หลัก)</label>
-                        <input id="input-room-code" type="text" maxlength="6" required placeholder="เช่น 4829"
-                            class="w-full px-4 py-3 rounded-xl border-2 border-[#D4E2C4] focus:border-[#72934C] focus:outline-none text-center text-xl font-black tracking-widest uppercase bg-[#F4F7F0] text-[#2C431C]">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-[#4B5E3C] mb-1.5">ชื่อเล่น / แผนก</label>
-                        <input id="input-player-name" type="text" maxlength="20" required placeholder="เช่น สมชาย (บัญชี)"
-                            class="w-full px-4 py-3 rounded-xl border-2 border-[#D4E2C4] focus:border-[#72934C] focus:outline-none text-base font-medium bg-[#F4F7F0] text-[#2C431C]">
-                    </div>
-
-                    <button id="btn-join-submit" type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#F7941D] to-[#E57D0B] hover:from-[#E58310] hover:to-[#CF6E06] text-white font-bold text-base shadow-lg shadow-[#F7941D]/30 active:scale-95 transition-all cursor-pointer">
-                        <i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม
-                    </button>
-                </form>
-
-                <button onclick="showView('view-landing')" class="w-full mt-3 py-2 text-xs text-[#6E825E] hover:text-[#2C431C] font-medium cursor-pointer">
-                    กลับไปหน้าเลือกบทบาท
-                </button>
-            </div>
-        </div>
-
-        <!-- SUB-VIEW 3B: GAMEPLAY (CARD BACK -> COUNTDOWN -> CARD FRONT) -->
-        <div id="player-screen-game" class="hidden flex-1 flex flex-col items-center justify-between p-4 max-w-md w-full mx-auto relative">
-            
-            <!-- Top Status / Timer Bar -->
-            <div class="w-full mb-3">
-                <div class="flex items-center justify-between text-xs mb-1.5">
-                    <span id="player-greeting" class="font-semibold text-[#E6F0DA] truncate max-w-[60%]">สวัสดี...</span>
-                    <span id="player-timer-text" class="font-black text-base tabular-nums text-[#FDE047] hidden">
-                        <i class="fa-regular fa-clock mr-1"></i><span>01:00</span>
-                    </span>
-                </div>
-                <div id="player-timer-bar-wrap" class="w-full h-2 bg-black/20 rounded-full overflow-hidden hidden">
-                    <div id="player-timer-bar" class="h-full bg-gradient-to-r from-[#F7941D] to-[#D9F0B8] transition-all duration-1000 w-full"></div>
-                </div>
-            </div>
-
-            <!-- 3D FLIPPABLE CARD CENTERPIECE -->
-            <div class="flex-1 flex flex-col items-center justify-center w-full my-2">
-                
-                <!-- Status Pill above Card -->
-                <div id="player-status-pill" class="mb-4 px-4 py-1.5 rounded-full bg-[#2C431C]/60 border border-white/20 text-sm font-semibold text-[#E6F0DA] flex items-center gap-2">
-                    <i class="fa-solid fa-hourglass-half animate-spin"></i>
-                    <span>รอผู้ควบคุมเกมกดเริ่ม...</span>
-                </div>
-
-                <!-- 3D Card Container -->
-                <div class="card-scene">
-                    <div id="player-card-3d" class="card-3d">
-                        
-                        <!-- CARD BACK (Shown when player scans QR & waits) -->
-                        <div class="card-face card-back-pattern flex flex-col items-center justify-center p-6 text-center border-4 border-white/30">
-                            <div class="relative z-10 flex flex-col items-center">
-                                <div class="w-20 h-20 rounded-full bg-white/15 backdrop-blur-sm border-2 border-[#F7941D]/80 flex items-center justify-center mb-3 animate-pulse-soft shadow-lg">
-                                    <span class="text-3xl font-black text-white tracking-tight">5ส.</span>
-                                </div>
-                                <h3 class="text-xl font-extrabold text-white tracking-wide drop-shadow">ป้ายกิจกรรม 5ส.</h3>
-                                <p class="text-xs text-[#E6F0DA] mt-1 max-w-[200px]">เตรียมตัวให้พร้อม! ป้ายจะพลิกเปิดเมื่อผู้ควบคุมเกมกดเริ่ม</p>
-                                <div class="mt-4 flex gap-1.5">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-white/60"></span>
-                                    <span class="w-2.5 h-2.5 rounded-full bg-white/60"></span>
-                                    <span class="w-2.5 h-2.5 rounded-full bg-white/60"></span>
-                                    <span class="w-2.5 h-2.5 rounded-full bg-white/60"></span>
-                                    <span class="w-2.5 h-2.5 rounded-full bg-white/60"></span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- CARD FRONT (Revealed when game starts) -->
-                        <div id="player-card-front" class="card-face card-face-front flex flex-col items-center justify-center p-2 border-4 border-white">
-                            <!-- Dynamically populated with user's image (or crisp SVG fallback) -->
-                        </div>
-
-                    </div>
-                </div>
-
-                <!-- Match Verified Banner (Shown after successful match) -->
-                <div id="player-matched-banner" class="hidden mt-4 w-full bg-emerald-500/20 border-2 border-emerald-400 rounded-2xl p-4 text-center">
-                    <div class="text-emerald-300 font-extrabold text-lg flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-circle-check text-2xl"></i>
-                        <span>จับคู่ถูกต้อง! ยินดีด้วย 🎉</span>
-                    </div>
-                    <p id="player-matched-detail" class="text-sm text-emerald-100 mt-1"></p>
-                </div>
-
-                <!-- Time Up Banner -->
-                <div id="player-timeup-banner" class="hidden mt-4 w-full bg-rose-500/20 border-2 border-rose-400 rounded-2xl p-4 text-center">
-                    <div class="text-rose-300 font-extrabold text-lg">
-                        <i class="fa-solid fa-bell mr-1"></i> หมดเวลาการแข่งขัน!
-                    </div>
-                    <p class="text-xs text-rose-100 mt-1">รอผู้ควบคุมเกมเริ่มรอบถัดไปได้เลยครับ</p>
-                </div>
-            </div>
-
-            <!-- Bottom Action Area: Verify Partner Code -->
-            <div id="player-match-controls" class="hidden w-full bg-[#2C431C]/75 backdrop-blur-md border border-white/20 rounded-2xl p-3.5 mt-2">
-                <div class="text-xs text-[#E6F0DA] mb-2 flex items-center justify-between">
-                    <span><i class="fa-solid fa-magnifying-glass mr-1 text-[#F7941D]"></i>เจอคู่ของคุณแล้ว? กรอกรหัส 3 หลักของคู่:</span>
-                </div>
-                <form onsubmit="handleVerifyMatch(event)" class="flex gap-2">
-                    <input id="input-partner-code" type="tel" maxlength="3" pattern="[0-9]{3}" required placeholder="รหัสคู่ (3 หลัก)"
-                        class="flex-1 px-3 py-2.5 rounded-xl bg-[#1E2F12]/90 border border-white/25 text-white text-center font-black tracking-widest text-lg focus:border-[#F7941D] focus:outline-none">
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#F7941D] hover:bg-[#E58310] text-white font-extrabold text-sm shadow active:scale-95 transition-all cursor-pointer shrink-0">
-                        ยืนยันคู่
-                    </button>
-                </form>
-            </div>
-
-        </div>
-
-        <!-- 3-2-1 COUNTDOWN FULLSCREEN OVERLAY -->
-        <div id="countdown-overlay" class="hidden fixed inset-0 z-50 bg-[#2C431C]/95 backdrop-blur-sm flex flex-col items-center justify-center text-white">
-            <div class="text-lg font-semibold text-[#D5E6BE] mb-2 tracking-wider">เตรียมเปิดป้าย 5ส. ใน...</div>
-            <div id="countdown-number" class="text-9xl font-black text-[#F7941D] drop-shadow-2xl">3</div>
-        </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- MODALS (ANSWER KEY, GITHUB GUIDE, MOBILE SIMULATOR)                   -->
-    <!-- ===================================================================== -->
-
-    <!-- Modal 1: 5S Answer Key (Preview all 5 pairs) -->
-    <div id="modal-answers" class="hidden fixed inset-0 z-50 bg-[#1E2F12]/70 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            <div class="px-6 py-4 border-b border-[#E4EED9] flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h3 class="text-lg font-extrabold text-[#2C431C]">
-                        <i class="fa-solid fa-check-double text-[#72934C] mr-2"></i>เฉลยคู่ป้าย 5ส. &amp; ดาวน์โหลดรูปคมชัด (HD)
-                    </h3>
-                    <p class="text-xs text-[#5A6D4A]">ป้ายเวอร์ชันคมชัด 1000×625 px คงรูปแบบเหมือนต้นฉบับ สามารถกดโหลดเป็น .png เพื่ออัปขึ้น GitHub ได้ทันที</p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button onclick="downloadAllCardsPNG()" class="px-3.5 py-2 rounded-xl bg-[#F7941D] hover:bg-[#E07E0E] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer flex items-center gap-1.5">
-                        <i class="fa-solid fa-download"></i>
-                        <span>ดาวน์โหลดครบ 10 รูป (.png)</span>
-                    </button>
-                    <button onclick="closeModal('modal-answers')" class="w-9 h-9 rounded-full bg-[#EDF3E6] hover:bg-[#DCE9CE] flex items-center justify-center text-[#2C431C] cursor-pointer">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
-            </div>
-            <div id="answers-grid" class="p-6 overflow-y-auto space-y-4 bg-[#F4F7F0]">
-                <!-- Populated by JS -->
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal 2: GitHub Upload Guide -->
-    <div id="modal-github" class="hidden fixed inset-0 z-50 bg-[#1E2F12]/70 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            <div class="px-6 py-4 border-b border-[#4A652D] flex items-center justify-between bg-[#2C431C] text-white">
-                <h3 class="text-lg font-bold flex items-center gap-2">
-                    <i class="fa-brands fa-github text-xl"></i>
-                    <span>คู่มือการอัปโหลดขึ้น GitHub Pages</span>
-                </h3>
-                <button onclick="closeModal('modal-github')" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <div class="p-6 overflow-y-auto space-y-4 text-sm text-[#2C431C] leading-relaxed">
-                <p class="bg-[#EDF3E6] border border-[#C5D8B0] text-[#2C431C] p-3.5 rounded-xl">
-                    <strong>ระบบนี้พร้อมใช้งานบน GitHub Pages ทันที!</strong> ไม่ต้องเช่าเซิร์ฟเวอร์และไม่ต้องตั้งค่าฐานข้อมูล เพราะเชื่อมต่อระหว่างจอผู้ควบคุมกับมือถือผู้เล่นแบบเรียลไทม์ผ่าน WebRTC (PeerJS)
-                </p>
-
-                <div>
-                    <h4 class="font-bold text-slate-900 text-base mb-1">1. โครงสร้างโฟลเดอร์บน GitHub</h4>
+                    <h4 class="font-bold text-slate-900 text-base mb-1">1. โครงสร้างไฟล์บน GitHub (วางไว้ในหน้าหลักเดียวกันทั้งหมด)</h4>
                     <pre class="bg-slate-900 text-emerald-300 p-4 rounded-xl text-xs overflow-x-auto font-mono">my-5s-game/
 ├── index.html          (ไฟล์โค้ดเกมนี้)
-└── images/             (โฟลเดอร์เก็บรูปป้าย 5ส. ทั้ง 10 รูป)
-    ├── 1.png           (คู่ที่ 1: ป้ายข้อความ "1 สะสาง")
-    ├── 2.png           (คู่ที่ 1: รูปกล่องสิ่งของไม่จำเป็น)
-    ├── 3.png           (คู่ที่ 2: ป้ายข้อความ "2 สะดวก")
-    ├── 4.png           (คู่ที่ 2: รูปชั้นแฟ้มเอกสาร)
-    ├── 5.png           (คู่ที่ 3: ป้ายข้อความ "3 สะอาด")
-    ├── 6.png           (คู่ที่ 3: รูปสเปรย์และผ้าเช็ด)
-    ├── 7.png           (คู่ที่ 4: ป้ายข้อความ "4 สุขลักษณะ")
-    ├── 8.png           (คู่ที่ 4: รูปโต๊ะคอมพิวเตอร์เรียบร้อย)
-    ├── 9.png           (คู่ที่ 5: ป้ายข้อความ "5 สร้างนิสัย")
-    └── 10.png          (คู่ที่ 5: รูปเช็คลิสต์ นาฬิกา และคน)</pre>
+├── images1.png         (คู่ที่ 1: ป้ายข้อความ "1 สะสาง")
+├── images2.png         (คู่ที่ 1: รูปกล่องสิ่งของไม่จำเป็น)
+├── images3.png         (คู่ที่ 2: ป้ายข้อความ "2 สะดวก")
+├── images4.png         (คู่ที่ 2: รูปชั้นแฟ้มเอกสาร)
+├── images5.png         (คู่ที่ 3: ป้ายข้อความ "3 สะอาด")
+├── images6.png         (คู่ที่ 3: รูปสเปรย์และผ้าเช็ด)
+├── images7.png         (คู่ที่ 4: ป้ายข้อความ "4 สุขลักษณะ")
+├── images8.png         (คู่ที่ 4: รูปโต๊ะคอมพิวเตอร์เรียบร้อย)
+├── images9.png         (คู่ที่ 5: ป้ายข้อความ "5 สร้างนิสัย")
+└── images10.png        (คู่ที่ 5: รูปเช็คลิสต์ นาฬิกา และคน)</pre>
                 </div>
 
                 <div>
                     <h4 class="font-bold text-slate-900 text-base mb-1">2. ขั้นตอนการเปิดใช้งาน GitHub Pages</h4>
                     <ol class="list-decimal list-inside space-y-1.5 ml-1">
                         <li>สร้าง Repository ใหม่บน GitHub (ตั้งเป็น <strong>Public</strong>)</li>
-                        <li>อัปโหลดไฟล์ <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">index.html</code> และโฟลเดอร์ <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">images/</code> ที่ใส่รูปทั้ง 10 รูปลงไป</li>
+                        <li>อัปโหลดไฟล์ <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">index.html</code> และรูปภาพทั้ง 10 รูป (<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">images1.png</code> ถึง <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">images10.png</code>) ไว้ในหน้าหลักเดียวกัน</li>
                         <li>ไปที่แท็บ <strong>Settings</strong> &rarr; เมนู <strong>Pages</strong></li>
                         <li>ในหัวข้อ Branch ให้เลือก <strong>main</strong> (และโฟลเดอร์ <code class="bg-slate-100 px-1 rounded">/ (root)</code>) แล้วกด <strong>Save</strong></li>
                         <li>รอประมาณ 1-2 นาที จะได้ลิงก์เว็บไซต์ เช่น <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs">https://username.github.io/my-5s-game/</code></li>
@@ -716,57 +328,57 @@
 
         const CARDS_5S = [
             {
-                id: '1A', pairId: 1, side: 'A', img: `images/1${IMAGE_EXT}`,
+                id: '1A', pairId: 1, side: 'A', img: `images1${IMAGE_EXT}`,
                 num: '1', title: 'สะสาง', subtitle: '(SEIRI)',
                 desc: 'แยกของที่จำเป็น ออกจากของที่ไม่จำเป็น ทิ้งหรือจัดเก็บของที่ไม่ใช้',
                 color: '#004785', bgLight: '#F6FAFE'
             },
             {
-                id: '1B', pairId: 1, side: 'B', img: `images/2${IMAGE_EXT}`,
+                id: '1B', pairId: 1, side: 'B', img: `images2${IMAGE_EXT}`,
                 label: 'กล่องสิ่งของไม่จำเป็น (สะสาง)', svgType: 'box',
                 color: '#004785', bgLight: '#F6FAFE'
             },
             {
-                id: '2A', pairId: 2, side: 'A', img: `images/3${IMAGE_EXT}`,
+                id: '2A', pairId: 2, side: 'A', img: `images3${IMAGE_EXT}`,
                 num: '2', title: 'สะดวก', subtitle: '(SEITON)',
                 desc: 'จัดวางของให้เป็นระเบียบ ง่ายต่อการหยิบใช้ ติดป้ายชื่อ ตำแหน่งชัดเจน',
                 color: '#007A33', bgLight: '#F5FBF6'
             },
             {
-                id: '2B', pairId: 2, side: 'B', img: `images/4${IMAGE_EXT}`,
+                id: '2B', pairId: 2, side: 'B', img: `images4${IMAGE_EXT}`,
                 label: 'ชั้นวางแฟ้มเอกสารเป็นระเบียบ (สะดวก)', svgType: 'binders',
                 color: '#007A33', bgLight: '#F5FBF6'
             },
             {
-                id: '3A', pairId: 3, side: 'A', img: `images/5${IMAGE_EXT}`,
+                id: '3A', pairId: 3, side: 'A', img: `images5${IMAGE_EXT}`,
                 num: '3', title: 'สะอาด', subtitle: '(SEISO)',
                 desc: 'ทำความสะอาดพื้นที่ อุปกรณ์ และเครื่องใช้ อย่างสม่ำเสมอ',
                 color: '#F08C00', bgLight: '#FFFDF5'
             },
             {
-                id: '3B', pairId: 3, side: 'B', img: `images/6${IMAGE_EXT}`,
+                id: '3B', pairId: 3, side: 'B', img: `images6${IMAGE_EXT}`,
                 label: 'ขวดสเปรย์และผ้าเช็ดทำความสะอาด (สะอาด)', svgType: 'spray',
                 color: '#F08C00', bgLight: '#FFFDF5'
             },
             {
-                id: '4A', pairId: 4, side: 'A', img: `images/7${IMAGE_EXT}`,
+                id: '4A', pairId: 4, side: 'A', img: `images7${IMAGE_EXT}`,
                 num: '4', title: 'สุขลักษณะ', subtitle: '(SEIKETSU)',
                 desc: 'รักษาความสะอาด จัดระเบียบอย่างต่อเนื่อง ถูกสุขลักษณะ',
                 color: '#632CA6', bgLight: '#FBF7FD'
             },
             {
-                id: '4B', pairId: 4, side: 'B', img: `images/8${IMAGE_EXT}`,
+                id: '4B', pairId: 4, side: 'B', img: `images8${IMAGE_EXT}`,
                 label: 'โต๊ะทำงานคอมพิวเตอร์สะอาดเรียบร้อย (สุขลักษณะ)', svgType: 'desk',
                 color: '#632CA6', bgLight: '#FBF7FD'
             },
             {
-                id: '5A', pairId: 5, side: 'A', img: `images/9${IMAGE_EXT}`,
+                id: '5A', pairId: 5, side: 'A', img: `images9${IMAGE_EXT}`,
                 num: '5', title: 'สร้างนิสัย', subtitle: '(SHITSUKE)',
                 desc: 'ปฏิบัติอย่างต่อเนื่อง จนเป็นนิสัยที่ดีของทุกคน ในองค์กร',
                 color: '#D62D6C', bgLight: '#FFF7FA'
             },
             {
-                id: '5B', pairId: 5, side: 'B', img: `images/10${IMAGE_EXT}`,
+                id: '5B', pairId: 5, side: 'B', img: `images10${IMAGE_EXT}`,
                 label: 'เช็คลิสต์ นาฬิกา และพนักงานปฏิบัติสม่ำเสมอ (สร้างนิสัย)', svgType: 'habit',
                 color: '#D62D6C', bgLight: '#FFF7FA'
             }
@@ -1259,7 +871,7 @@
             if (!card) return;
 
             const fileNumber = CARDS_5S.findIndex(c => c.id === cardId) + 1;
-            const filename = `${fileNumber}.png`;
+            const filename = `images${fileNumber}.png`;
 
             const canvas = document.createElement('canvas');
             canvas.width = 1000;
@@ -1330,7 +942,7 @@
         }
 
         function downloadAllCardsPNG() {
-            showToast('กำลังดาวน์โหลดไฟล์ 1.png ถึง 10.png (HD)...', 'info');
+            showToast('กำลังดาวน์โหลดไฟล์ images1.png ถึง images10.png (HD)...', 'info');
             CARDS_5S.forEach((card, index) => {
                 setTimeout(() => {
                     downloadCardPNG(card.id);
@@ -1339,7 +951,7 @@
         }
 
         /**
-         * Renders the real uploaded image (images/1.png .. images/10.png).
+         * Renders the real uploaded image (images1.png .. images10.png).
          * If the image file is not found yet (e.g., before uploading to GitHub),
          * gracefully swaps to the built-in 5S HD vector card!
          */
@@ -1376,13 +988,13 @@
                             <div class="flex flex-col gap-2">
                                 <div class="aspect-[16/10] rounded-xl overflow-hidden border border-slate-200 bg-white">${getFallbackCardHTML(cardA)}</div>
                                 <button onclick="downloadCardPNG('${cardA.id}')" class="w-full py-1.5 px-3 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 text-xs font-semibold transition-colors cursor-pointer">
-                                    <i class="fa-solid fa-download mr-1"></i> ดาวน์โหลด ${numA}.png (HD)
+                                    <i class="fa-solid fa-download mr-1"></i> ดาวน์โหลด images${numA}.png (HD)
                                 </button>
                             </div>
                             <div class="flex flex-col gap-2">
                                 <div class="aspect-[16/10] rounded-xl overflow-hidden border border-slate-200 bg-white">${getFallbackCardHTML(cardB)}</div>
                                 <button onclick="downloadCardPNG('${cardB.id}')" class="w-full py-1.5 px-3 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 text-xs font-semibold transition-colors cursor-pointer">
-                                    <i class="fa-solid fa-download mr-1"></i> ดาวน์โหลด ${numB}.png (HD)
+                                    <i class="fa-solid fa-download mr-1"></i> ดาวน์โหลด images${numB}.png (HD)
                                 </button>
                             </div>
                         </div>
