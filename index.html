@@ -84,6 +84,69 @@
             background-size: 22px 22px;
         }
 
+        /* 10-Card Grid 3D Flip Mechanics (Mobile-Friendly 2x5 / Desktop 5x2) */
+        .grid-card-scene {
+            perspective: 900px;
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            position: relative;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .grid-card-3d {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+
+        .grid-card-3d.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .grid-card-face {
+            position: absolute;
+            inset: 0;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 0.75rem;
+            overflow: hidden;
+            box-shadow: 0 6px 14px -3px rgba(15, 23, 42, 0.25);
+        }
+
+        .grid-card-front {
+            transform: rotateY(180deg);
+            background: #ffffff;
+            border: 2.5px solid #ffffff;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+        }
+
+        .grid-card-scene.is-selected .grid-card-front {
+            border-color: #F7941D;
+            box-shadow: 0 0 0 3px rgba(247, 148, 29, 0.55), 0 10px 20px -4px rgba(0, 0, 0, 0.35);
+        }
+
+        .grid-card-scene.is-selected .grid-card-3d.is-flipped {
+            transform: rotateY(180deg) scale(1.03);
+        }
+
+        .grid-card-scene.is-matched {
+            cursor: default;
+        }
+
+        .grid-card-scene.is-matched .grid-card-front {
+            border-color: #22c55e;
+            box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.45);
+        }
+
+        .grid-card-scene.is-wrong .grid-card-front {
+            border-color: #ef4444;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.55);
+        }
+
         /* Animations */
         @keyframes pulse-soft {
             0%, 100% { transform: scale(1); opacity: 1; }
@@ -135,13 +198,6 @@
         ::-webkit-scrollbar-thumb:hover {
             background: #72934c;
         }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
 
         /* Confetti Canvas */
         #confetti-canvas {
@@ -177,7 +233,7 @@
                 เกมจับคู่ป้าย <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#516E32] to-[#72934C]">5ส.</span>
             </h1>
             <p class="text-[#4B5E3C] text-base sm:text-lg mb-8 max-w-lg mx-auto">
-                สแกน QR Code เพื่อรับป้าย 5ส. บนมือถือ เมื่อผู้ควบคุมเกมกดเริ่ม ป้ายจะเปิดออก ให้พนักงานตามหาคู่ที่ถูกต้องให้ทันเวลา!
+                สแกน QR Code เพื่อเข้าสู่กระดาน 10 ป้าย 5ส. เมื่อผู้ควบคุมเกมกดเริ่ม ป้ายทั้ง 10 ใบจะเปิดขึ้นพร้อมกัน ให้พนักงานกดจับคู่ให้ครบทั้ง 5ส. เร็วที่สุด!
             </p>
 
             <!-- 5S Color Dots Preview -->
@@ -339,19 +395,13 @@
                         <div id="stat-total-players" class="text-2xl sm:text-3xl font-black text-[#2C431C]">0</div>
                     </div>
                     <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4]">
-                        <div class="text-xs font-semibold text-[#5A6D4A] mb-1">จับคู่สำเร็จแล้ว</div>
-                        <div id="stat-matched-pairs" class="text-2xl sm:text-3xl font-black text-[#516E32]">0 คู่</div>
+                        <div class="text-xs font-semibold text-[#5A6D4A] mb-1">จับคู่ครบ 5ส. แล้ว</div>
+                        <div id="stat-matched-pairs" class="text-2xl sm:text-3xl font-black text-[#516E32]">0 คน</div>
                     </div>
                     <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4]">
-                        <div class="text-xs font-semibold text-[#5A6D4A] mb-1">จำนวนคู่ทั้งหมด</div>
-                        <div id="stat-possible-pairs" class="text-2xl sm:text-3xl font-black text-[#F7941D]">0 คู่</div>
+                        <div class="text-xs font-semibold text-[#5A6D4A] mb-1">กำลังแข่งขัน</div>
+                        <div id="stat-possible-pairs" class="text-2xl sm:text-3xl font-black text-[#F7941D]">0 คน</div>
                     </div>
-                </div>
-
-                <!-- Odd Player Notice -->
-                <div id="odd-player-warning" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-3.5 text-xs flex items-center gap-2.5">
-                    <i class="fa-solid fa-triangle-exclamation text-amber-500 text-base shrink-0"></i>
-                    <span>จำนวนผู้เล่นขณะนี้เป็นเลขคี่ ระบบจะแจกป้ายให้ครบคู่และจะมี 1 ท่านที่ยังไม่มีคู่ (แนะนำเพิ่มผู้เล่นอีก 1 ท่านให้ครบคู่ครับ)</span>
                 </div>
 
                 <!-- Live Leaderboard -->
@@ -359,11 +409,11 @@
                     <div class="flex items-center justify-between mb-3">
                         <h2 class="text-base font-extrabold text-[#2C431C] flex items-center gap-2">
                             <i class="fa-solid fa-trophy text-[#F7941D]"></i>
-                            <span>อันดับคู่ที่จับคู่สำเร็จ (Live Leaderboard)</span>
+                            <span>อันดับผู้ชนะ (จับคู่ครบ 5ส. เร็วที่สุด)</span>
                         </h2>
                     </div>
                     <div id="host-leaderboard-list" class="flex flex-col gap-2.5 max-h-60 overflow-y-auto pr-1">
-                        <div class="text-center py-6 text-[#6E825E] text-sm">ยังไม่มีผู้จับคู่สำเร็จ — เมื่อผู้เล่นหาคู่เจอและกรอกรหัสคู่ จะแสดงผลที่นี่ทันที</div>
+                        <div class="text-center py-6 text-[#6E825E] text-sm">ยังไม่มีผู้จับคู่ครบ 5ส. — เมื่อพนักงานจับคู่ครบทั้ง 5 คู่จะแสดงอันดับที่นี่ทันที</div>
                     </div>
                 </div>
 
@@ -391,8 +441,8 @@
     <!-- ===================================================================== -->
     <section id="view-player" class="hidden flex-1 flex flex-col min-h-screen bg-gradient-to-b from-[#2C431C] via-[#3F5A28] to-[#233616] text-white relative">
         <!-- Player Top Bar -->
-        <header class="px-4 py-3 bg-[#1E2F12]/70 backdrop-blur-md border-b border-white/10 flex items-center justify-between sticky top-0 z-20">
-            <div class="flex items-center gap-2.5">
+        <header class="px-3 sm:px-4 py-2.5 bg-[#1E2F12]/80 backdrop-blur-md border-b border-white/10 flex items-center justify-between sticky top-0 z-20">
+            <div class="flex items-center gap-2">
                 <button onclick="confirmBackToLanding()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm cursor-pointer">
                     <i class="fa-solid fa-arrow-left"></i>
                 </button>
@@ -405,9 +455,9 @@
                 </div>
             </div>
 
-            <div id="player-header-badge" class="hidden items-center gap-2 bg-white/10 border border-white/20 px-3 py-1 rounded-xl">
-                <span class="text-[11px] text-[#D5E6BE]">รหัสของคุณ</span>
-                <span id="player-my-code" class="text-base font-black font-mono text-[#F7941D]">---</span>
+            <div id="player-header-badge" class="hidden items-center gap-2 bg-white/10 border border-white/20 px-2.5 py-1 rounded-xl">
+                <span class="text-[11px] text-[#D5E6BE]">จับคู่ได้</span>
+                <span id="player-progress-count" class="text-sm font-black font-mono text-[#F7941D]">0/5</span>
             </div>
         </header>
 
@@ -419,7 +469,7 @@
                         <i class="fa-solid fa-id-badge"></i>
                     </div>
                     <h2 class="text-2xl font-extrabold">เข้าร่วมเกมจับคู่ 5ส.</h2>
-                    <p class="text-sm text-[#5A6D4A] mt-1">กรอกรหัสห้อง 4 หลักและชื่อของคุณเพื่อรับป้าย</p>
+                    <p class="text-sm text-[#5A6D4A] mt-1">กรอกรหัสห้อง 4 หลักและชื่อของคุณเพื่อเข้าสู่กระดาน 10 ป้าย</p>
                 </div>
 
                 <form onsubmit="handlePlayerJoin(event)" class="flex flex-col gap-4">
@@ -440,70 +490,45 @@
             </div>
         </div>
 
-        <!-- Screen B: Player Active Game Screen -->
-        <div id="player-screen-game" class="hidden flex-1 flex flex-col items-center justify-center p-5 gap-4 max-w-md w-full mx-auto">
-            <!-- Greeting & Status -->
-            <div class="w-full flex items-center justify-between text-xs">
-                <span id="player-greeting" class="font-bold text-[#E6F0DA]">ผู้เล่น: -</span>
-                <span id="player-timer-text" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1E2F12]/80 border border-white/15 font-mono font-bold text-[#F7941D]">
-                    <i class="fa-regular fa-clock"></i>
-                    <span>01:00</span>
-                </span>
-            </div>
-
-            <!-- Timer Progress Bar -->
-            <div id="player-timer-bar-wrap" class="hidden w-full h-2 bg-white/15 rounded-full overflow-hidden">
-                <div id="player-timer-bar" class="h-full bg-[#F7941D] transition-all duration-1000" style="width: 100%"></div>
-            </div>
-
-            <!-- Status Pill -->
-            <div id="player-status-pill" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-[#E6F0DA]">
-                <i class="fa-solid fa-hourglass-half animate-spin"></i>
-                <span>รอผู้ควบคุมเกมกดเริ่ม...</span>
-            </div>
-
-            <!-- 3D Flippable 5S Card -->
-            <div class="card-scene my-1">
-                <div id="player-card-3d" class="card-3d">
-                    <!-- Back Face (Visible first after scanning QR) -->
-                    <div class="card-face card-back-pattern flex flex-col items-center justify-center p-6 border-4 border-white/25 text-center">
-                        <div class="w-20 h-20 rounded-full bg-white/15 border-2 border-[#F7941D] flex items-center justify-center font-black text-3xl mb-3 shadow-lg animate-pulse-soft">
-                            5ส.
-                        </div>
-                        <div class="text-lg font-extrabold tracking-wide">ด้านหลังป้าย 5ส.</div>
-                        <p class="text-xs text-[#E6F0DA] mt-1 max-w-[220px]">ถือมือถือเตรียมพร้อมไว้ เมื่อผู้ควบคุมกดเริ่ม ป้ายจะพลิกแสดงภาพทันที!</p>
+        <!-- Screen B: Player Active 10-Card Matching Board -->
+        <div id="player-screen-game" class="hidden flex-1 flex flex-col items-center justify-start p-2.5 sm:p-4 gap-2 max-w-5xl w-full mx-auto">
+            <!-- Compact Top Info Row: Name, Status, Timer -->
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs px-1">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="player-greeting" class="font-bold text-[#E6F0DA] truncate">ผู้เล่น: -</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div id="player-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-[#E6F0DA]">
+                        <i class="fa-solid fa-hourglass-half animate-spin"></i>
+                        <span>รอผู้ควบคุมเกมกดเริ่ม...</span>
                     </div>
-                    <!-- Front Face (Revealed on Start) -->
-                    <div id="player-card-front" class="card-face card-face-front flex items-center justify-center p-2 border-4 border-white">
-                        <!-- Filled dynamically with 5S image -->
-                    </div>
+                    <span id="player-timer-text" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1E2F12]/80 border border-white/15 font-mono font-bold text-[#F7941D]">
+                        <i class="fa-regular fa-clock"></i>
+                        <span>01:00</span>
+                    </span>
                 </div>
             </div>
 
-            <!-- Partner Code Verification Form -->
-            <div id="player-match-controls" class="hidden w-full bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-4">
-                <p class="text-xs text-center text-[#E6F0DA] mb-2.5 font-medium">
-                    เมื่อเดินหาคู่ที่ถูกต้องเจอแล้ว กรอก <strong>รหัส 3 หลัก</strong> บนหน้าจอมือถือของคู่คุณ
-                </p>
-                <form onsubmit="handleVerifyMatch(event)" class="flex gap-2">
-                    <input id="input-partner-code" type="text" inputmode="numeric" maxlength="3" required placeholder="รหัส 3 หลักของคู่"
-                        class="flex-1 px-4 py-3 rounded-2xl bg-white text-[#2C431C] font-black font-mono text-center text-lg tracking-widest border-2 border-transparent focus:border-[#F7941D] focus:outline-none">
-                    <button type="submit" class="px-5 py-3 rounded-2xl bg-[#F7941D] hover:bg-[#E07E0E] text-white font-extrabold text-sm shadow-lg cursor-pointer shrink-0">
-                        ยืนยันคู่
-                    </button>
-                </form>
+            <!-- Timer Progress Bar -->
+            <div id="player-timer-bar-wrap" class="hidden w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
+                <div id="player-timer-bar" class="h-full bg-[#F7941D] transition-all duration-1000" style="width: 100%"></div>
             </div>
 
-            <!-- Matched Success Banner -->
-            <div id="player-matched-banner" class="hidden w-full bg-emerald-500/20 border-2 border-emerald-400 rounded-3xl p-4 text-center">
-                <div class="text-2xl mb-1">🎉 จับคู่สำเร็จแล้ว!</div>
-                <p id="player-matched-detail" class="text-sm font-bold text-emerald-200"></p>
+            <!-- Matched All 5 Pairs Success Banner -->
+            <div id="player-matched-banner" class="hidden w-full bg-emerald-500/20 border-2 border-emerald-400 rounded-2xl p-3 text-center">
+                <div class="text-lg sm:text-xl font-extrabold text-white">🎉 ยอดเยี่ยม! จับคู่ครบทั้ง 5ส. แล้ว!</div>
+                <p id="player-matched-detail" class="text-xs sm:text-sm font-bold text-emerald-200 mt-0.5"></p>
             </div>
 
             <!-- Time Up Banner -->
-            <div id="player-timeup-banner" class="hidden w-full bg-rose-500/20 border-2 border-rose-400 rounded-3xl p-4 text-center">
-                <div class="text-xl font-extrabold mb-1">⏰ หมดเวลาการแข่งขัน!</div>
-                <p class="text-xs text-rose-100">รอผู้ควบคุมเกมเฉลยคำตอบหรือเริ่มรอบถัดไปได้เลยครับ</p>
+            <div id="player-timeup-banner" class="hidden w-full bg-rose-500/20 border-2 border-rose-400 rounded-2xl p-3 text-center">
+                <div class="text-lg font-extrabold text-white">⏰ หมดเวลาการแข่งขัน!</div>
+                <p id="player-timeup-detail" class="text-xs text-rose-100 mt-0.5">รอผู้ควบคุมเกมเฉลยคำตอบหรือเริ่มรอบถัดไปได้เลยครับ</p>
+            </div>
+
+            <!-- 10-Card Matching Grid (2x5 on Mobile so all 10 fit on screen, 5x2 on Desktop) -->
+            <div id="player-board-grid" class="w-full max-w-md md:max-w-5xl grid grid-cols-2 md:grid-cols-5 gap-2 sm:gap-3 my-auto py-1">
+                <!-- 10 Flippable 5S Cards rendered dynamically -->
             </div>
         </div>
 
@@ -600,32 +625,32 @@
                     <span>จำลองหน้าจอมือถือผู้เล่น</span>
                 </div>
                 <button onclick="closeModal('modal-simulator')" class="text-[#C6DAA9] hover:text-white cursor-pointer">
+    <!-- Modal 3: Built-in Mobile Simulator (For testing 10-card board on 1 device) -->
+    <div id="modal-simulator" class="hidden fixed inset-0 z-50 bg-[#1E2F12]/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#2C431C] text-white rounded-[2rem] border-8 border-[#516E32] w-full max-w-[390px] max-h-[92vh] shadow-2xl overflow-hidden flex flex-col">
+            <div class="px-4 py-3 bg-[#223515] flex items-center justify-between border-b border-[#4A652D]">
+                <div class="flex items-center gap-2 text-xs font-bold text-[#F7941D]">
+                    <i class="fa-solid fa-mobile-screen"></i>
+                    <span>จำลองหน้าจอมือถือ (กระดาน 10 ป้าย)</span>
+                </div>
+                <button onclick="closeModal('modal-simulator')" class="text-[#C6DAA9] hover:text-white cursor-pointer">
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
-            <div class="p-5 text-center flex flex-col items-center">
-                <p class="text-xs text-[#D5E6BE] mb-3">ตัวอย่างสิ่งที่ผู้เล่นจะเห็นบนมือถือเมื่อสแกน QR Code</p>
-                
-                <!-- Mini 3D Card -->
-                <div class="card-scene mb-4" style="max-width: 280px;">
-                    <div id="sim-card-3d" class="card-3d">
-                        <div class="card-face card-back-pattern flex flex-col items-center justify-center p-4 border-4 border-white/25">
-                            <div class="w-14 h-14 rounded-full bg-white/15 border border-[#F7941D]/70 flex items-center justify-center font-black text-xl mb-2">5ส.</div>
-                            <div class="text-sm font-bold">ด้านหลังป้าย</div>
-                            <div class="text-[11px] text-[#E6F0DA] mt-0.5">รอผู้ควบคุมกดเริ่ม...</div>
-                        </div>
-                        <div id="sim-card-front" class="card-face card-face-front flex items-center justify-center p-2 border-4 border-white">
-                            <!-- Filled dynamically -->
-                        </div>
-                    </div>
+            <div class="p-3 text-center flex flex-col items-center overflow-y-auto flex-1">
+                <p class="text-[11px] text-[#D5E6BE] mb-2">คว่ำป้ายทั้ง 10 ใบก่อน แล้วเปิดพร้อมกันเพื่อแตะจับคู่ 5ส.</p>
+
+                <!-- 10-Card Simulator Grid (2x5) -->
+                <div id="sim-board-grid" class="w-full grid grid-cols-2 gap-1.5 mb-3">
+                    <!-- Rendered dynamically -->
                 </div>
 
                 <div class="flex gap-2 w-full">
-                    <button onclick="toggleSimFlip()" class="flex-1 py-2.5 rounded-xl bg-[#F7941D] hover:bg-[#E07E0E] text-white font-bold text-xs cursor-pointer">
-                        <i class="fa-solid fa-repeat mr-1"></i> ทดลองพลิกป้าย
+                    <button onclick="toggleSimFlipAll()" class="flex-1 py-2.5 rounded-xl bg-[#F7941D] hover:bg-[#E07E0E] text-white font-bold text-xs cursor-pointer">
+                        <i class="fa-solid fa-repeat mr-1"></i> เปิด/คว่ำ ทั้ง 10 ป้าย
                     </button>
-                    <button onclick="nextSimCard()" class="flex-1 py-2.5 rounded-xl bg-[#516E32] hover:bg-[#61833D] text-white font-bold text-xs cursor-pointer">
-                        <i class="fa-solid fa-shuffle mr-1"></i> สุ่มป้ายอื่น
+                    <button onclick="shuffleSimBoard()" class="flex-1 py-2.5 rounded-xl bg-[#516E32] hover:bg-[#61833D] text-white font-bold text-xs cursor-pointer">
+                        <i class="fa-solid fa-shuffle mr-1"></i> สลับตำแหน่งใหม่
                     </button>
                 </div>
             </div>
@@ -728,13 +753,26 @@
         const playerState = {
             roomCode: '',
             name: '',
-            code: '',
             conn: null,
-            phase: 'JOIN',
-            card: null,
+            phase: 'JOIN', // JOIN | WAITING | PLAYING | FINISHED
+            boardCards: [],
+            selectedIndices: [],
+            matchedCardIds: new Set(),
+            matchedCount: 0,
+            mistakes: 0,
+            isChecking: false,
+            startTimeMs: 0,
             duration: 60,
             timeLeft: 60,
             timerInterval: null
+        };
+
+        const simState = {
+            flipped: false,
+            cards: [],
+            selected: [],
+            matched: new Set(),
+            isChecking: false
         };
 
         /* ===================================================================
@@ -1428,15 +1466,14 @@
                 const existing = hostState.players.find(p => p.id === conn.peer);
                 if (existing) return;
 
-                const playerCode = generateUniquePlayerCode();
                 const newPlayer = {
                     id: conn.peer,
                     conn: conn,
                     name: data.name || 'ผู้เล่น',
-                    code: playerCode,
-                    card: null,
-                    matched: false,
-                    matchedWith: null,
+                    matchedCount: 0,
+                    mistakes: 0,
+                    finished: false,
+                    finishTime: null,
                     isBot: false
                 };
                 hostState.players.push(newPlayer);
@@ -1444,7 +1481,6 @@
 
                 conn.send({
                     type: 'JOIN_ACK',
-                    code: playerCode,
                     name: newPlayer.name,
                     phase: hostState.phase
                 });
@@ -1452,77 +1488,40 @@
                 showToast(`${newPlayer.name} เข้าร่วมห้องแล้ว!`, 'info');
                 updateHostUI();
             }
-            else if (data.type === 'VERIFY_MATCH') {
+            else if (data.type === 'PROGRESS') {
                 if (hostState.phase !== 'PLAYING') return;
-                const requester = hostState.players.find(p => p.id === conn.peer);
-                const target = hostState.players.find(p => p.code === data.targetCode);
+                const player = hostState.players.find(p => p.id === conn.peer);
+                if (!player || player.finished) return;
+                player.matchedCount = data.matchedCount || 0;
+                player.mistakes = data.mistakes || 0;
+                updateHostUI();
+            }
+            else if (data.type === 'COMPLETE') {
+                if (hostState.phase !== 'PLAYING') return;
+                const player = hostState.players.find(p => p.id === conn.peer);
+                if (!player || player.finished) return;
 
-                if (!requester || requester.matched) return;
+                player.finished = true;
+                player.matchedCount = 5;
+                player.mistakes = data.mistakes || 0;
+                player.finishTime = data.timeElapsed != null ? Number(data.timeElapsed) : (hostState.duration - hostState.timeLeft);
 
-                if (!target) {
-                    conn.send({ type: 'MATCH_RESULT', success: false, message: 'ไม่พบรหัสผู้เล่นนี้ ลองตรวจสอบตัวเลขอีกครั้ง' });
-                    return;
-                }
-                if (target.id === requester.id) {
-                    conn.send({ type: 'MATCH_RESULT', success: false, message: 'ไม่สามารถกรอกรหัสของตัวเองได้ครับ' });
-                    return;
-                }
-                if (target.matched) {
-                    conn.send({ type: 'MATCH_RESULT', success: false, message: `${target.name} จับคู่สำเร็จไปแล้วครับ` });
-                    return;
-                }
+                hostState.leaderboard.push({
+                    playerId: player.id,
+                    name: player.name,
+                    timeElapsed: player.finishTime,
+                    mistakes: player.mistakes
+                });
+                hostState.leaderboard.sort((a, b) => a.timeElapsed - b.timeElapsed);
 
-                // ตรวจสอบว่าเป็นป้าย 5ส. คู่เดียวกัน (pairId ตรงกัน และคนละฝั่ง A กับ B)
-                if (requester.card && target.card &&
-                    requester.card.pairId === target.card.pairId &&
-                    requester.card.side !== target.card.side) {
+                playSound('match');
+                fireConfetti();
+                showToast(`🎉 ${player.name} จับคู่ครบ 5ส. แล้ว! (${player.finishTime.toFixed(1)} วินาที)`, 'success');
+                updateHostUI();
 
-                    requester.matched = true;
-                    requester.matchedWith = target.name;
-                    target.matched = true;
-                    target.matchedWith = requester.name;
-
-                    const elapsed = hostState.duration - hostState.timeLeft;
-                    hostState.leaderboard.push({
-                        pairId: requester.card.pairId,
-                        pairName: PAIR_NAMES[requester.card.pairId],
-                        names: `${requester.name} & ${target.name}`,
-                        timeElapsed: elapsed
-                    });
-
-                    playSound('match');
-                    fireConfetti();
-                    showToast(`🎉 ${requester.name} จับคู่กับ ${target.name} สำเร็จ! (${PAIR_NAMES[requester.card.pairId]})`, 'success');
-
-                    const payloadForReq = {
-                        type: 'MATCH_RESULT',
-                        success: true,
-                        partnerName: target.name,
-                        pairName: PAIR_NAMES[requester.card.pairId]
-                    };
-                    const payloadForTarget = {
-                        type: 'MATCH_RESULT',
-                        success: true,
-                        partnerName: requester.name,
-                        pairName: PAIR_NAMES[requester.card.pairId]
-                    };
-
-                    if (requester.conn) requester.conn.send(payloadForReq);
-                    if (target.conn) target.conn.send(payloadForTarget);
-
-                    updateHostUI();
-
-                    // หากทุกคนจับคู่ครบแล้ว ให้จบเกมทันที
-                    const totalPossiblePairs = Math.floor(hostState.players.length / 2);
-                    if (totalPossiblePairs > 0 && hostState.leaderboard.length >= totalPossiblePairs) {
-                        hostFinishGame(true);
-                    }
-                } else {
-                    conn.send({
-                        type: 'MATCH_RESULT',
-                        success: false,
-                        message: `ยังไม่ใช่คู่ที่ถูกต้องนะ! (${target.name} ถือป้ายคนละคู่กัน)`
-                    });
+                // หากทุกคนจับคู่ครบ 5ส. แล้ว ให้จบเกมทันที
+                if (hostState.players.length > 0 && hostState.players.every(p => p.finished)) {
+                    hostFinishGame(true);
                 }
             }
         }
@@ -1588,14 +1587,14 @@
             hostState.leaderboard = [];
             hostState.timeLeft = hostState.duration;
 
-            assignBalancedCards(hostState.players);
-
-            // ส่งสัญญาณเริ่มนับถอยหลัง 3-2-1 พร้อมข้อมูลป้ายไปยังมือถือทุกคน
             hostState.players.forEach(p => {
+                p.matchedCount = 0;
+                p.mistakes = 0;
+                p.finished = false;
+                p.finishTime = null;
                 if (p.conn) {
                     p.conn.send({
                         type: 'START_GAME',
-                        card: p.card,
                         duration: hostState.duration,
                         countdown: 3
                     });
@@ -1624,7 +1623,7 @@
 
         function beginHostActiveTimer() {
             hostState.phase = 'PLAYING';
-            document.getElementById('host-phase-label').textContent = 'กำลังแข่งขัน! (ป้ายเปิดแล้ว)';
+            document.getElementById('host-phase-label').textContent = 'กำลังแข่งขัน! (เปิดครบ 10 ป้ายแล้ว)';
             document.getElementById('host-phase-label').className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 animate-pulse';
 
             updateHostTimerDisplay();
@@ -1640,7 +1639,7 @@
                 }
             }, 1000);
 
-            // หากมีผู้เล่นจำลอง (Bot) ให้จำลองการจับคู่สำเร็จทีละคู่เพื่อให้เห็นภาพการทำงาน
+            // หากมีผู้เล่นจำลอง (Bot) ให้จำลองการจับคู่ทีละคู่จนครบ 5ส.
             simulateBotsMatching();
         }
 
@@ -1671,12 +1670,24 @@
             hostState.timeLeft = hostState.duration;
             hostState.leaderboard = [];
             hostState.players.forEach(p => {
-                p.card = null;
-                p.matched = false;
-                p.matchedWith = null;
+                p.matchedCount = 0;
+                p.mistakes = 0;
+                p.finished = false;
+                p.finishTime = null;
                 if (p.conn) {
                     p.conn.send({ type: 'RESET_GAME' });
                 }
+            });
+
+            document.getElementById('host-phase-label').textContent = 'รอผู้เล่นสแกน QR';
+            document.getElementById('host-phase-label').className = 'px-3 py-1 rounded-full text-xs font-bold bg-[#EDF3E6] text-[#3B5423]';
+            document.getElementById('btn-start-game').disabled = false;
+            document.getElementById('btn-start-game').classList.remove('opacity-50', 'cursor-not-allowed');
+
+            updateHostTimerDisplay();
+            updateHostUI();
+            showToast('รีเซ็ตเกมเรียบร้อย! ป้ายทั้ง 10 ใบบนมือถือทุกคนพลิกคว่ำแล้ว', 'info');
+        }
             });
 
             document.getElementById('host-phase-label').textContent = 'รอผู้เล่นสแกน QR';
@@ -1707,19 +1718,12 @@
 
         function updateHostUI() {
             const total = hostState.players.length;
-            const possiblePairs = Math.floor(total / 2);
+            const finishedCount = hostState.players.filter(p => p.finished).length;
+            const activeCount = total - finishedCount;
 
             document.getElementById('stat-total-players').textContent = total;
-            document.getElementById('stat-matched-pairs').textContent = `${hostState.leaderboard.length} คู่`;
-            document.getElementById('stat-possible-pairs').textContent = `${possiblePairs} คู่`;
-
-            // Odd player warning
-            const oddWarning = document.getElementById('odd-player-warning');
-            if (total > 0 && total % 2 === 1 && hostState.phase === 'LOBBY') {
-                oddWarning.classList.remove('hidden');
-            } else {
-                oddWarning.classList.add('hidden');
-            }
+            document.getElementById('stat-matched-pairs').textContent = `${finishedCount} คน`;
+            document.getElementById('stat-possible-pairs').textContent = `${activeCount} คน`;
 
             // Players Grid
             const grid = document.getElementById('host-players-grid');
@@ -1732,14 +1736,14 @@
                     </div>`;
             } else {
                 grid.innerHTML = hostState.players.map(p => `
-                    <div class="p-3 rounded-2xl border ${p.matched ? 'bg-[#EDF3E6] border-[#72934C]' : 'bg-[#F8FAF5] border-[#D4E2C4]'} flex items-center gap-2.5 transition-all">
-                        <div class="w-9 h-9 rounded-xl ${p.matched ? 'bg-[#516E32] text-white' : 'bg-[#72934C] text-white'} flex items-center justify-center font-bold text-xs shrink-0">
-                            ${p.matched ? '<i class="fa-solid fa-check"></i>' : p.code}
+                    <div class="p-3 rounded-2xl border ${p.finished ? 'bg-[#EDF3E6] border-[#72934C]' : 'bg-[#F8FAF5] border-[#D4E2C4]'} flex items-center gap-2.5 transition-all">
+                        <div class="w-10 h-10 rounded-xl ${p.finished ? 'bg-[#516E32] text-white' : 'bg-[#72934C] text-white'} flex items-center justify-center font-black text-xs shrink-0">
+                            ${p.finished ? '<i class="fa-solid fa-check text-base"></i>' : `${p.matchedCount}/5`}
                         </div>
                         <div class="min-w-0 flex-1">
                             <div class="text-sm font-bold text-[#2C431C] truncate">${p.name}</div>
-                            <div class="text-[11px] ${p.matched ? 'text-[#516E32] font-semibold' : 'text-[#6E825E]'} truncate">
-                                ${p.matched ? `คู่กับ ${p.matchedWith}` : (p.isBot ? 'ผู้เล่นจำลอง' : `รหัส: ${p.code}`)}
+                            <div class="text-[11px] ${p.finished ? 'text-[#516E32] font-semibold' : 'text-[#6E825E]'} truncate">
+                                ${p.finished ? `ครบ 5ส. (${p.finishTime.toFixed(1)} วิ)` : (hostState.phase === 'PLAYING' ? `จับคู่ได้ ${p.matchedCount}/5 คู่` : (p.isBot ? 'ผู้เล่นจำลอง (พร้อมเล่น)' : 'พร้อมเล่น'))}
                             </div>
                         </div>
                     </div>
@@ -1749,27 +1753,24 @@
             // Leaderboard
             const lb = document.getElementById('host-leaderboard-list');
             if (hostState.leaderboard.length === 0) {
-                lb.innerHTML = `<div class="text-center py-6 text-[#6E825E] text-sm">ยังไม่มีผู้จับคู่สำเร็จ — เมื่อผู้เล่นหาคู่เจอและกรอกรหัสคู่ จะแสดงผลที่นี่ทันที</div>`;
+                lb.innerHTML = `<div class="text-center py-6 text-[#6E825E] text-sm">ยังไม่มีผู้จับคู่ครบ 5ส. — เมื่อพนักงานจับคู่ครบทั้ง 5 คู่จะแสดงอันดับที่นี่ทันที</div>`;
             } else {
-                lb.innerHTML = hostState.leaderboard.map((item, idx) => {
-                    const cardMeta = CARDS_5S.find(c => c.pairId === item.pairId && c.side === 'A');
-                    return `
-                        <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F8FAF5] border border-[#D4E2C4]">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <span class="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs text-white shrink-0 ${idx === 0 ? 'bg-[#F7941D]' : idx === 1 ? 'bg-[#72934C]' : idx === 2 ? 'bg-[#516E32]' : 'bg-[#2C431C]'}">
-                                    #${idx + 1}
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="font-bold text-sm text-[#2C431C] truncate">${item.names}</div>
-                                    <div class="text-xs font-semibold" style="color:${cardMeta.color}">${item.pairName}</div>
-                                </div>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-lg bg-white border border-[#D4E2C4] text-xs font-bold text-[#4B5E3C] shrink-0">
-                                ${item.timeElapsed} วินาที
+                lb.innerHTML = hostState.leaderboard.map((item, idx) => `
+                    <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F8FAF5] border border-[#D4E2C4]">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs text-white shrink-0 ${idx === 0 ? 'bg-[#F7941D]' : idx === 1 ? 'bg-[#72934C]' : idx === 2 ? 'bg-[#516E32]' : 'bg-[#2C431C]'}">
+                                #${idx + 1}
                             </span>
+                            <div class="min-w-0">
+                                <div class="font-bold text-sm text-[#2C431C] truncate">${item.name}</div>
+                                <div class="text-xs font-semibold text-[#516E32]">จับคู่ครบ 5ส. ${item.mistakes > 0 ? `• พลาด ${item.mistakes} ครั้ง` : '• แม่นยำ 100%!'}</div>
+                            </div>
                         </div>
-                    `;
-                }).join('');
+                        <span class="px-2.5 py-1 rounded-lg bg-white border border-[#D4E2C4] text-xs font-bold text-[#4B5E3C] shrink-0">
+                            ${item.timeElapsed.toFixed(1)} วินาที
+                        </span>
+                    </div>
+                `).join('');
             }
         }
 
@@ -1789,10 +1790,10 @@
                     id: `bot-${Date.now()}-${i}-${Math.random()}`,
                     conn: null,
                     name: BOT_NAMES[idx],
-                    code: generateUniquePlayerCode(),
-                    card: null,
-                    matched: false,
-                    matchedWith: null,
+                    matchedCount: 0,
+                    mistakes: 0,
+                    finished: false,
+                    finishTime: null,
                     isBot: true
                 });
             }
@@ -1807,80 +1808,264 @@
 
         function simulateBotsMatching() {
             const bots = hostState.players.filter(p => p.isBot);
-            if (bots.length < 2) return;
+            if (bots.length === 0) return;
 
-            // จับคู่บอทที่ถือป้ายคู่กันให้อัตโนมัติทุกๆ 4-7 วินาที เพื่อสาธิต Leaderboard
-            const botPairs = [];
-            const used = new Set();
-            for (let i = 0; i < bots.length; i++) {
-                if (used.has(bots[i].id)) continue;
-                for (let j = i + 1; j < bots.length; j++) {
-                    if (used.has(bots[j].id)) continue;
-                    if (bots[i].card && bots[j].card &&
-                        bots[i].card.pairId === bots[j].card.pairId &&
-                        bots[i].card.side !== bots[j].card.side) {
-                        botPairs.push([bots[i], bots[j]]);
-                        used.add(bots[i].id);
-                        used.add(bots[j].id);
-                        break;
+            bots.forEach((bot) => {
+                let step = 0;
+                const nextStep = () => {
+                    if (hostState.phase !== 'PLAYING' || bot.finished) return;
+                    step++;
+                    bot.matchedCount = step;
+                    if (step < 5) {
+                        updateHostUI();
+                        setTimeout(nextStep, 2200 + Math.random() * 2800);
+                    } else {
+                        bot.finished = true;
+                        bot.mistakes = Math.floor(Math.random() * 3);
+                        bot.finishTime = Math.max(5, (hostState.duration - hostState.timeLeft) + Math.random() * 0.9);
+                        hostState.leaderboard.push({
+                            playerId: bot.id,
+                            name: bot.name,
+                            timeElapsed: bot.finishTime,
+                            mistakes: bot.mistakes
+                        });
+                        hostState.leaderboard.sort((a, b) => a.timeElapsed - b.timeElapsed);
+                        playSound('match');
+                        updateHostUI();
+
+                        if (hostState.players.every(p => p.finished)) {
+                            hostFinishGame(true);
+                        }
                     }
-                }
-            }
-
-            botPairs.forEach((pair, index) => {
-                const delay = (index + 1) * 4500 + Math.random() * 2000;
-                setTimeout(() => {
-                    if (hostState.phase !== 'PLAYING') return;
-                    const [b1, b2] = pair;
-                    if (b1.matched || b2.matched) return;
-                    b1.matched = true; b1.matchedWith = b2.name;
-                    b2.matched = true; b2.matchedWith = b1.name;
-
-                    hostState.leaderboard.push({
-                        pairId: b1.card.pairId,
-                        pairName: PAIR_NAMES[b1.card.pairId],
-                        names: `${b1.name} & ${b2.name}`,
-                        timeElapsed: hostState.duration - hostState.timeLeft
-                    });
-                    playSound('match');
-                    updateHostUI();
-
-                    const totalPossiblePairs = Math.floor(hostState.players.length / 2);
-                    if (totalPossiblePairs > 0 && hostState.leaderboard.length >= totalPossiblePairs) {
-                        hostFinishGame(true);
-                    }
-                }, delay);
+                };
+                setTimeout(nextStep, 2000 + Math.random() * 2500);
             });
         }
 
         /* ===================================================================
-           MOBILE SIMULATOR MODAL CONTROLS
+           MOBILE SIMULATOR MODAL CONTROLS (10-CARD GRID)
            =================================================================== */
+        function shuffleCardsDeck() {
+            const deck = [...CARDS_5S];
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return deck;
+        }
+
         function openSimulatorModal() {
-            updateSimCardContent();
-            document.getElementById('sim-card-3d').classList.remove('is-flipped');
+            simState.flipped = false;
+            simState.selected = [];
+            simState.matched = new Set();
+            simState.isChecking = false;
+            simState.cards = shuffleCardsDeck();
+            renderSimBoard();
             openModal('modal-simulator');
         }
 
-        function toggleSimFlip() {
+        function renderSimBoard() {
+            const grid = document.getElementById('sim-board-grid');
+            grid.innerHTML = simState.cards.map((card, idx) => `
+                <div id="sim-tile-${idx}" onclick="handleSimCardTap(${idx})" class="grid-card-scene">
+                    <div id="sim-card3d-${idx}" class="grid-card-3d ${simState.flipped ? 'is-flipped' : ''}" style="transition-delay: ${idx * 35}ms">
+                        <div class="grid-card-face card-back-pattern flex flex-col items-center justify-center border-2 border-white/25">
+                            <div class="w-8 h-8 rounded-full bg-white/15 border border-[#F7941D] flex items-center justify-center font-black text-xs">5ส.</div>
+                        </div>
+                        <div class="grid-card-face grid-card-front relative">
+                            ${renderCardFrontHTML(card)}
+                            <div id="sim-badge-${idx}" class="hidden absolute top-1 right-1 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px] shadow">
+                                <i class="fa-solid fa-check"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleSimFlipAll() {
             initAudio();
             playSound('tick');
-            document.getElementById('sim-card-3d').classList.toggle('is-flipped');
+            simState.flipped = !simState.flipped;
+            simState.selected = [];
+            simState.cards.forEach((_, idx) => {
+                const el = document.getElementById(`sim-card3d-${idx}`);
+                if (el) el.classList.toggle('is-flipped', simState.flipped);
+                const tile = document.getElementById(`sim-tile-${idx}`);
+                if (tile) tile.classList.remove('is-selected', 'is-wrong');
+            });
         }
 
-        function nextSimCard() {
-            simCardIndex = (simCardIndex + 1) % CARDS_5S.length;
-            updateSimCardContent();
-            document.getElementById('sim-card-3d').classList.add('is-flipped');
+        function shuffleSimBoard() {
+            simState.selected = [];
+            simState.matched = new Set();
+            simState.isChecking = false;
+            simState.cards = shuffleCardsDeck();
+            simState.flipped = true;
+            renderSimBoard();
         }
 
-        function updateSimCardContent() {
-            document.getElementById('sim-card-front').innerHTML = renderCardFrontHTML(CARDS_5S[simCardIndex]);
+        function handleSimCardTap(idx) {
+            if (!simState.flipped || simState.isChecking) return;
+            const card = simState.cards[idx];
+            if (simState.matched.has(card.id) || simState.selected.includes(idx)) return;
+
+            initAudio();
+            playSound('tick');
+            simState.selected.push(idx);
+            document.getElementById(`sim-tile-${idx}`).classList.add('is-selected');
+
+            if (simState.selected.length === 2) {
+                simState.isChecking = true;
+                const [i1, i2] = simState.selected;
+                const c1 = simState.cards[i1];
+                const c2 = simState.cards[i2];
+
+                if (c1.pairId === c2.pairId && c1.side !== c2.side) {
+                    playSound('match');
+                    simState.matched.add(c1.id);
+                    simState.matched.add(c2.id);
+                    [i1, i2].forEach(i => {
+                        const tile = document.getElementById(`sim-tile-${i}`);
+                        tile.classList.remove('is-selected');
+                        tile.classList.add('is-matched');
+                        document.getElementById(`sim-badge-${i}`).classList.remove('hidden');
+                    });
+                    simState.selected = [];
+                    simState.isChecking = false;
+                } else {
+                    playSound('wrong');
+                    [i1, i2].forEach(i => document.getElementById(`sim-tile-${i}`).classList.add('is-wrong', 'animate-shake'));
+                    setTimeout(() => {
+                        [i1, i2].forEach(i => document.getElementById(`sim-tile-${i}`).classList.remove('is-selected', 'is-wrong', 'animate-shake'));
+                        simState.selected = [];
+                        simState.isChecking = false;
+                    }, 480);
+                }
+            }
         }
 
         /* ===================================================================
-           PLAYER MOBILE LOGIC
+           PLAYER MOBILE LOGIC (10-CARD SIMULTANEOUS FLIP & TAP MATCHING)
            =================================================================== */
+        function renderPlayerBoard(isFlipped = false) {
+            const grid = document.getElementById('player-board-grid');
+            if (!playerState.boardCards || playerState.boardCards.length === 0) {
+                playerState.boardCards = shuffleCardsDeck();
+            }
+
+            grid.innerHTML = playerState.boardCards.map((card, idx) => `
+                <div id="p-tile-${idx}" onclick="handlePlayerCardTap(${idx})" class="grid-card-scene">
+                    <div id="p-card3d-${idx}" class="grid-card-3d ${isFlipped ? 'is-flipped' : ''}" style="transition-delay: ${idx * 40}ms">
+                        <!-- Back Face (Shown before Host presses Start) -->
+                        <div class="grid-card-face card-back-pattern flex flex-col items-center justify-center border-2 border-white/25">
+                            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/15 border-2 border-[#F7941D] flex items-center justify-center font-black text-sm sm:text-base shadow">
+                                5ส.
+                            </div>
+                            <span class="text-[10px] text-[#E6F0DA] mt-1 font-semibold opacity-85">ป้ายที่ ${idx + 1}</span>
+                        </div>
+                        <!-- Front Face (All 10 revealed together on Start) -->
+                        <div class="grid-card-face grid-card-front relative">
+                            ${renderCardFrontHTML(card)}
+                            <div id="p-badge-${idx}" class="hidden absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs shadow-md border-2 border-white">
+                                <i class="fa-solid fa-check"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function handlePlayerCardTap(idx) {
+            if (playerState.phase !== 'PLAYING' || playerState.isChecking) return;
+            const card = playerState.boardCards[idx];
+            if (!card || playerState.matchedCardIds.has(card.id)) return;
+
+            // แตะซ้ำใบเดิมเพื่อยกเลิกการเลือก
+            if (playerState.selectedIndices.length === 1 && playerState.selectedIndices[0] === idx) {
+                playerState.selectedIndices = [];
+                document.getElementById(`p-tile-${idx}`).classList.remove('is-selected');
+                return;
+            }
+
+            initAudio();
+            playSound('tick');
+            playerState.selectedIndices.push(idx);
+            document.getElementById(`p-tile-${idx}`).classList.add('is-selected');
+
+            if (playerState.selectedIndices.length === 2) {
+                playerState.isChecking = true;
+                const [i1, i2] = playerState.selectedIndices;
+                const c1 = playerState.boardCards[i1];
+                const c2 = playerState.boardCards[i2];
+
+                if (c1.pairId === c2.pairId && c1.side !== c2.side) {
+                    // จับคู่ถูกต้อง!
+                    playSound('match');
+                    playerState.matchedCardIds.add(c1.id);
+                    playerState.matchedCardIds.add(c2.id);
+                    playerState.matchedCount++;
+
+                    [i1, i2].forEach(i => {
+                        const tile = document.getElementById(`p-tile-${i}`);
+                        tile.classList.remove('is-selected');
+                        tile.classList.add('is-matched');
+                        document.getElementById(`p-badge-${i}`).classList.remove('hidden');
+                    });
+
+                    document.getElementById('player-progress-count').textContent = `${playerState.matchedCount}/5`;
+                    playerState.selectedIndices = [];
+                    playerState.isChecking = false;
+
+                    if (playerState.matchedCount < 5) {
+                        showToast(`ถูกต้อง! ${PAIR_NAMES[c1.pairId]} (${playerState.matchedCount}/5)`, 'success');
+                        if (playerState.conn) {
+                            playerState.conn.send({
+                                type: 'PROGRESS',
+                                matchedCount: playerState.matchedCount,
+                                mistakes: playerState.mistakes
+                            });
+                        }
+                    } else {
+                        // จับคู่ครบทั้ง 5ส. แล้ว!
+                        playerState.phase = 'FINISHED';
+                        if (playerState.timerInterval) clearInterval(playerState.timerInterval);
+                        const elapsedSec = Math.max(0.5, (Date.now() - playerState.startTimeMs) / 1000);
+
+                        fireConfetti();
+                        document.getElementById('player-matched-banner').classList.remove('hidden');
+                        document.getElementById('player-matched-detail').textContent =
+                            `ใช้เวลา ${elapsedSec.toFixed(1)} วินาที ${playerState.mistakes > 0 ? `(พลาด ${playerState.mistakes} ครั้ง)` : '(แม่นยำ 100%!)'}`;
+                        document.getElementById('player-status-pill').innerHTML =
+                            '<i class="fa-solid fa-trophy text-[#F7941D]"></i><span class="text-emerald-300">ภารกิจสำเร็จ!</span>';
+
+                        if (playerState.conn) {
+                            playerState.conn.send({
+                                type: 'COMPLETE',
+                                timeElapsed: elapsedSec,
+                                mistakes: playerState.mistakes
+                            });
+                        }
+                    }
+                } else {
+                    // จับคู่ผิด
+                    playerState.mistakes++;
+                    playSound('wrong');
+                    [i1, i2].forEach(i => {
+                        document.getElementById(`p-tile-${i}`).classList.add('is-wrong', 'animate-shake');
+                    });
+                    setTimeout(() => {
+                        [i1, i2].forEach(i => {
+                            const tile = document.getElementById(`p-tile-${i}`);
+                            if (tile) tile.classList.remove('is-selected', 'is-wrong', 'animate-shake');
+                        });
+                        playerState.selectedIndices = [];
+                        playerState.isChecking = false;
+                    }, 480);
+                }
+            }
+        }
+
         function enterPlayerMode(prefillRoom = '') {
             showView('view-player');
             document.getElementById('player-screen-join').classList.remove('hidden');
@@ -1951,72 +2136,77 @@
 
         function handlePlayerReceiveData(data) {
             if (data.type === 'JOIN_ACK') {
-                playerState.code = data.code;
                 playerState.phase = 'WAITING';
+                playerState.matchedCount = 0;
+                playerState.mistakes = 0;
+                playerState.selectedIndices = [];
+                playerState.matchedCardIds = new Set();
+                playerState.boardCards = shuffleCardsDeck();
 
-                // แสดงสถานะเชื่อมต่อสำเร็จ และสลับไปหน้าป้ายด้านหลัง
+                // แสดงสถานะเชื่อมต่อสำเร็จ และโชว์ป้ายทั้ง 10 ใบในสถานะหันหลังทั้งหมดก่อน
                 document.getElementById('player-connection-status').innerHTML =
                     `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span class="text-emerald-300">เชื่อมต่อห้อง ${playerState.roomCode} แล้ว</span>`;
                 document.getElementById('player-header-badge').classList.remove('hidden');
                 document.getElementById('player-header-badge').classList.add('flex');
-                document.getElementById('player-my-code').textContent = data.code;
+                document.getElementById('player-progress-count').textContent = '0/5';
                 document.getElementById('player-greeting').textContent = `ผู้เล่น: ${playerState.name}`;
 
                 document.getElementById('player-screen-join').classList.add('hidden');
                 document.getElementById('player-screen-game').classList.remove('hidden');
+                renderPlayerBoard(false);
 
                 playSound('join');
-                showToast('เข้าสู่ห้องสำเร็จ! รอผู้ควบคุมเกมกดเริ่ม', 'success');
+                showToast('เข้าสู่ห้องสำเร็จ! รอผู้ควบคุมเกมกดเริ่มเพื่อเปิดทั้ง 10 ป้าย', 'success');
             }
             else if (data.type === 'START_GAME') {
-                playerState.card = data.card;
                 playerState.duration = data.duration;
                 playerState.timeLeft = data.duration;
+                playerState.matchedCount = 0;
+                playerState.mistakes = 0;
+                playerState.selectedIndices = [];
+                playerState.matchedCardIds = new Set();
+                playerState.isChecking = false;
+                playerState.boardCards = shuffleCardsDeck();
 
-                // เตรียมภาพด้านหน้าของป้ายไว้ก่อนพลิก
-                document.getElementById('player-card-front').innerHTML = renderCardFrontHTML(data.card);
+                // รีเรนเดอร์กระดาน 10 ป้ายแบบหันหลังไว้ก่อน แล้วนับถอยหลัง 3-2-1
+                renderPlayerBoard(false);
+                document.getElementById('player-progress-count').textContent = '0/5';
                 document.getElementById('player-matched-banner').classList.add('hidden');
                 document.getElementById('player-timeup-banner').classList.add('hidden');
 
-                // เริ่มนับถอยหลัง 3 - 2 - 1
                 runPlayerCountdown(data.countdown || 3);
-            }
-            else if (data.type === 'MATCH_RESULT') {
-                if (data.success) {
-                    playSound('match');
-                    fireConfetti();
-                    document.getElementById('player-match-controls').classList.add('hidden');
-                    document.getElementById('player-matched-banner').classList.remove('hidden');
-                    document.getElementById('player-matched-detail').textContent = `คุณจับคู่กับ ${data.partnerName} (${data.pairName})`;
-                    document.getElementById('player-status-pill').innerHTML = '<i class="fa-solid fa-trophy text-amber-400"></i><span class="text-emerald-300">ภารกิจสำเร็จ!</span>';
-                } else {
-                    playSound('wrong');
-                    const input = document.getElementById('input-partner-code');
-                    input.classList.add('animate-shake', 'border-rose-500');
-                    setTimeout(() => input.classList.remove('animate-shake', 'border-rose-500'), 500);
-                    showToast(data.message, 'error');
-                }
             }
             else if (data.type === 'GAME_OVER') {
                 if (playerState.timerInterval) clearInterval(playerState.timerInterval);
-                playSound('timeup');
-                document.getElementById('player-match-controls').classList.add('hidden');
-                if (document.getElementById('player-matched-banner').classList.contains('hidden')) {
+                if (playerState.phase !== 'FINISHED') {
+                    playerState.phase = 'FINISHED';
+                    playSound('timeup');
                     document.getElementById('player-timeup-banner').classList.remove('hidden');
+                    document.getElementById('player-timeup-detail').textContent =
+                        `คุณจับคู่ได้ ${playerState.matchedCount}/5 คู่ • รอผู้ควบคุมเกมเฉลยหรือเริ่มรอบใหม่`;
+                    document.getElementById('player-status-pill').innerHTML =
+                        '<i class="fa-solid fa-flag-checkered text-[#F7941D]"></i><span>หมดเวลาการแข่งขัน</span>';
                 }
-                document.getElementById('player-status-pill').innerHTML = '<i class="fa-solid fa-flag-checkered text-amber-400"></i><span>จบการแข่งขันรอบนี้</span>';
             }
             else if (data.type === 'RESET_GAME') {
                 if (playerState.timerInterval) clearInterval(playerState.timerInterval);
-                document.getElementById('player-card-3d').classList.remove('is-flipped');
-                document.getElementById('player-match-controls').classList.add('hidden');
+                playerState.phase = 'WAITING';
+                playerState.matchedCount = 0;
+                playerState.mistakes = 0;
+                playerState.selectedIndices = [];
+                playerState.matchedCardIds = new Set();
+                playerState.isChecking = false;
+                playerState.boardCards = shuffleCardsDeck();
+
+                renderPlayerBoard(false);
+                document.getElementById('player-progress-count').textContent = '0/5';
                 document.getElementById('player-matched-banner').classList.add('hidden');
                 document.getElementById('player-timeup-banner').classList.add('hidden');
                 document.getElementById('player-timer-text').classList.add('hidden');
                 document.getElementById('player-timer-bar-wrap').classList.add('hidden');
-                document.getElementById('input-partner-code').value = '';
-                document.getElementById('player-status-pill').innerHTML = '<i class="fa-solid fa-hourglass-half animate-spin"></i><span>รอผู้ควบคุมเกมกดเริ่ม...</span>';
-                showToast('ผู้ควบคุมเริ่มรอบใหม่แล้ว เตรียมตัวให้พร้อม!', 'info');
+                document.getElementById('player-status-pill').innerHTML =
+                    '<i class="fa-solid fa-hourglass-half animate-spin"></i><span>รอผู้ควบคุมเกมกดเริ่ม...</span>';
+                showToast('ผู้ควบคุมเริ่มรอบใหม่แล้ว ป้ายทั้ง 10 ใบคว่ำลงเรียบร้อย!', 'info');
             }
         }
 
@@ -2049,10 +2239,16 @@
         }
 
         function revealPlayerCardAndStartTimer() {
-            // พลิกป้าย 3D จากด้านหลัง -> ด้านหน้า!
-            document.getElementById('player-card-3d').classList.add('is-flipped');
-            document.getElementById('player-status-pill').innerHTML = '<i class="fa-solid fa-bolt text-amber-400"></i><span class="text-white">ตามหาคู่ 5ส. ของคุณให้เจอ!</span>';
-            document.getElementById('player-match-controls').classList.remove('hidden');
+            // เปิดป้ายทั้ง 10 ภาพขึ้นมาพร้อมกัน!
+            playerState.phase = 'PLAYING';
+            playerState.startTimeMs = Date.now();
+            playerState.boardCards.forEach((_, idx) => {
+                const el = document.getElementById(`p-card3d-${idx}`);
+                if (el) el.classList.add('is-flipped');
+            });
+
+            document.getElementById('player-status-pill').innerHTML =
+                '<i class="fa-solid fa-bolt text-[#F7941D]"></i><span class="text-white">แตะจับคู่ป้าย 5ส. ให้ครบ 5 คู่!</span>';
             document.getElementById('player-timer-text').classList.remove('hidden');
             document.getElementById('player-timer-bar-wrap').classList.remove('hidden');
 
@@ -2073,13 +2269,6 @@
             document.querySelector('#player-timer-text span').textContent = `${mins}:${secs}`;
             const pct = Math.max(0, (playerState.timeLeft / playerState.duration) * 100);
             document.getElementById('player-timer-bar').style.width = `${pct}%`;
-        }
-
-        function handleVerifyMatch(e) {
-            e.preventDefault();
-            const targetCode = document.getElementById('input-partner-code').value.trim();
-            if (!targetCode || !playerState.conn) return;
-            playerState.conn.send({ type: 'VERIFY_MATCH', targetCode });
         }
 
         /* ===================================================================
