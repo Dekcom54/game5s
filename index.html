@@ -391,8 +391,8 @@
                 <!-- Quick Stats Bar -->
                 <div class="grid grid-cols-3 gap-3 sm:gap-4">
                     <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4]">
-                        <div class="text-xs font-semibold text-[#5A6D4A] mb-1">ผู้เข้าเล่นทั้งหมด</div>
-                        <div id="stat-total-players" class="text-2xl sm:text-3xl font-black text-[#2C431C]">0</div>
+                        <div class="text-xs font-semibold text-[#5A6D4A] mb-1">ผู้เข้าเล่น (สูงสุด 10 คน)</div>
+                        <div id="stat-total-players" class="text-2xl sm:text-3xl font-black text-[#2C431C]">0 / 10</div>
                     </div>
                     <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4]">
                         <div class="text-xs font-semibold text-[#5A6D4A] mb-1">จับคู่ครบ 5ส. แล้ว</div>
@@ -406,14 +406,15 @@
 
                 <!-- Live Leaderboard -->
                 <div class="bg-white rounded-3xl p-5 shadow-md border border-[#D4E2C4]">
-                    <div class="flex items-center justify-between mb-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                         <h2 class="text-base font-extrabold text-[#2C431C] flex items-center gap-2">
                             <i class="fa-solid fa-trophy text-[#F7941D]"></i>
-                            <span>อันดับผู้ชนะ (จับคู่ครบ 5ส. เร็วที่สุด)</span>
+                            <span>อันดับผู้แข่งขัน (จับคู่ถูกมากสุด & เร็วที่สุด)</span>
                         </h2>
+                        <span class="px-2.5 py-0.5 rounded-full bg-[#EDF3E6] text-[#3B5423] text-[11px] font-bold border border-[#C9DBB4]">เรียงอันดับ 1 - 10</span>
                     </div>
-                    <div id="host-leaderboard-list" class="flex flex-col gap-2.5 max-h-60 overflow-y-auto pr-1">
-                        <div class="text-center py-6 text-[#6E825E] text-sm">ยังไม่มีผู้จับคู่ครบ 5ส. — เมื่อพนักงานจับคู่ครบทั้ง 5 คู่จะแสดงอันดับที่นี่ทันที</div>
+                    <div id="host-leaderboard-list" class="flex flex-col gap-2 max-h-[420px] overflow-y-auto pr-1">
+                        <div class="text-center py-6 text-[#6E825E] text-sm">เมื่อเริ่มเกม อันดับ 1, 2, 3... จะเรียงตามจำนวนคู่ที่ถูกและเวลาที่เร็วที่สุดทันที</div>
                     </div>
                 </div>
 
@@ -656,6 +657,7 @@
            1. CONFIGURATION & 5S CARD DATASET
            =================================================================== */
         const IMAGE_EXT = '.png'; // เปลี่ยนเป็น '.jpg' ได้หากรูปภาพของคุณเป็นไฟล์ JPG
+        const MAX_PLAYERS = 10;   // จำกัดจำนวนผู้เล่นสูงสุดต่อห้อง (10 คน)
 
         const PAIR_NAMES = {
             1: '1. สะสาง (Seiri)',
@@ -1458,6 +1460,11 @@
                 const existing = hostState.players.find(p => p.id === conn.peer);
                 if (existing) return;
 
+                if (hostState.players.length >= MAX_PLAYERS) {
+                    conn.send({ type: 'ROOM_FULL', maxPlayers: MAX_PLAYERS });
+                    return;
+                }
+
                 const newPlayer = {
                     id: conn.peer,
                     conn: conn,
@@ -1466,6 +1473,7 @@
                     mistakes: 0,
                     finished: false,
                     finishTime: null,
+                    lastMatchTime: null,
                     isBot: false
                 };
                 hostState.players.push(newPlayer);
@@ -1477,7 +1485,7 @@
                     phase: hostState.phase
                 });
 
-                showToast(`${newPlayer.name} เข้าร่วมห้องแล้ว!`, 'info');
+                showToast(`${newPlayer.name} เข้าร่วมห้องแล้ว! (${hostState.players.length}/${MAX_PLAYERS})`, 'info');
                 updateHostUI();
             }
             else if (data.type === 'PROGRESS') {
@@ -1486,6 +1494,7 @@
                 if (!player || player.finished) return;
                 player.matchedCount = data.matchedCount || 0;
                 player.mistakes = data.mistakes || 0;
+                player.lastMatchTime = data.timeElapsed != null ? Number(data.timeElapsed) : (hostState.duration - hostState.timeLeft);
                 updateHostUI();
             }
             else if (data.type === 'COMPLETE') {
@@ -1497,6 +1506,7 @@
                 player.matchedCount = 5;
                 player.mistakes = data.mistakes || 0;
                 player.finishTime = data.timeElapsed != null ? Number(data.timeElapsed) : (hostState.duration - hostState.timeLeft);
+                player.lastMatchTime = player.finishTime;
 
                 hostState.leaderboard.push({
                     playerId: player.id,
@@ -1581,6 +1591,7 @@
                 p.mistakes = 0;
                 p.finished = false;
                 p.finishTime = null;
+                p.lastMatchTime = null;
 
                 const uniqueOrder = generateUniqueCardOrder(usedOrdersThisRound, p.lastCardOrder || '');
                 p.lastCardOrder = uniqueOrder.join(',');
@@ -1668,6 +1679,7 @@
                 p.mistakes = 0;
                 p.finished = false;
                 p.finishTime = null;
+                p.lastMatchTime = null;
                 if (p.conn) {
                     p.conn.send({ type: 'RESET_GAME' });
                 }
@@ -1704,7 +1716,7 @@
             const finishedCount = hostState.players.filter(p => p.finished).length;
             const activeCount = total - finishedCount;
 
-            document.getElementById('stat-total-players').textContent = total;
+            document.getElementById('stat-total-players').textContent = `${total} / ${MAX_PLAYERS}`;
             document.getElementById('stat-matched-pairs').textContent = `${finishedCount} คน`;
             document.getElementById('stat-possible-pairs').textContent = `${activeCount} คน`;
 
@@ -1714,11 +1726,20 @@
                 grid.innerHTML = `
                     <div class="col-span-full text-center py-10 text-[#6E825E]">
                         <i class="fa-solid fa-mobile-screen-button text-4xl mb-3 opacity-30 block"></i>
-                        <p class="text-sm font-medium">รอพนักงานสแกน QR Code เข้าสู่ห้องเกม...</p>
+                        <p class="text-sm font-medium">รอพนักงานสแกน QR Code เข้าสู่ห้องเกม... (สูงสุด ${MAX_PLAYERS} คน)</p>
                         <p class="text-xs mt-1">หรือกดปุ่ม "+ เพิ่มผู้เล่นจำลอง" เพื่อทดลองระบบได้เลย</p>
                     </div>`;
             } else {
-                grid.innerHTML = hostState.players.map(p => `
+                grid.innerHTML = hostState.players.map(p => {
+                    let statusText = p.isBot ? 'ผู้เล่นจำลอง (พร้อมเล่น)' : 'พร้อมเล่น';
+                    if (p.finished) {
+                        statusText = `ครบ 5ส. (${p.finishTime.toFixed(1)} วิ)`;
+                    } else if (hostState.phase === 'PLAYING') {
+                        statusText = `จับคู่ได้ ${p.matchedCount}/5 คู่`;
+                    } else if (hostState.phase === 'FINISHED') {
+                        statusText = `หมดเวลา (ถูก ${p.matchedCount}/5 คู่)`;
+                    }
+                    return `
                     <div class="p-3 rounded-2xl border ${p.finished ? 'bg-[#EDF3E6] border-[#72934C]' : 'bg-[#F8FAF5] border-[#D4E2C4]'} flex items-center gap-2.5 transition-all">
                         <div class="w-10 h-10 rounded-xl ${p.finished ? 'bg-[#516E32] text-white' : 'bg-[#72934C] text-white'} flex items-center justify-center font-black text-xs shrink-0">
                             ${p.finished ? '<i class="fa-solid fa-check text-base"></i>' : `${p.matchedCount}/5`}
@@ -1726,34 +1747,70 @@
                         <div class="min-w-0 flex-1">
                             <div class="text-sm font-bold text-[#2C431C] truncate">${p.name}</div>
                             <div class="text-[11px] ${p.finished ? 'text-[#516E32] font-semibold' : 'text-[#6E825E]'} truncate">
-                                ${p.finished ? `ครบ 5ส. (${p.finishTime.toFixed(1)} วิ)` : (hostState.phase === 'PLAYING' ? `จับคู่ได้ ${p.matchedCount}/5 คู่` : (p.isBot ? 'ผู้เล่นจำลอง (พร้อมเล่น)' : 'พร้อมเล่น'))}
+                                ${statusText}
                             </div>
                         </div>
                     </div>
-                `).join('');
+                `;
+                }).join('');
             }
 
-            // Leaderboard
+            // Live & Final Leaderboard (เรียงลำดับ 1, 2, 3, 4, 5 ... สูงสุด 10 คน ทันทีตามจำนวนคู่ที่ถูกและเวลาที่เร็วที่สุด)
             const lb = document.getElementById('host-leaderboard-list');
-            if (hostState.leaderboard.length === 0) {
-                lb.innerHTML = `<div class="text-center py-6 text-[#6E825E] text-sm">ยังไม่มีผู้จับคู่ครบ 5ส. — เมื่อพนักงานจับคู่ครบทั้ง 5 คู่จะแสดงอันดับที่นี่ทันที</div>`;
+            const showRanking = total > 0 && (hostState.phase === 'PLAYING' || hostState.phase === 'FINISHED' || hostState.players.some(p => p.matchedCount > 0));
+
+            if (!showRanking) {
+                lb.innerHTML = `<div class="text-center py-6 text-[#6E825E] text-sm">เมื่อเริ่มเกม อันดับ 1, 2, 3... จะเรียงตามจำนวนคู่ที่ถูกและเวลาที่เร็วที่สุดทันที</div>`;
             } else {
-                lb.innerHTML = hostState.leaderboard.map((item, idx) => `
-                    <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F8FAF5] border border-[#D4E2C4]">
+                const ranked = [...hostState.players].sort((a, b) => {
+                    if (b.matchedCount !== a.matchedCount) return b.matchedCount - a.matchedCount;
+                    const timeA = a.finishTime != null ? a.finishTime : (a.lastMatchTime != null ? a.lastMatchTime : 999999);
+                    const timeB = b.finishTime != null ? b.finishTime : (b.lastMatchTime != null ? b.lastMatchTime : 999999);
+                    if (timeA !== timeB) return timeA - timeB;
+                    return a.mistakes - b.mistakes;
+                });
+
+                lb.innerHTML = ranked.map((p, idx) => {
+                    const rankNum = idx + 1;
+                    const rankBadgeClass = rankNum === 1
+                        ? 'bg-[#F7941D] text-white shadow-sm'
+                        : rankNum === 2
+                            ? 'bg-[#64748B] text-white'
+                            : rankNum === 3
+                                ? 'bg-[#B45309] text-white'
+                                : 'bg-[#72934C] text-white';
+
+                    const bestTime = p.finishTime != null ? p.finishTime : p.lastMatchTime;
+                    const timeBadge = bestTime != null
+                        ? `${bestTime.toFixed(1)} วินาที`
+                        : (p.matchedCount === 0 ? 'ยังไม่จับคู่' : '-');
+
+                    const scoreDetail = p.finished
+                        ? `ถูกครบ 5/5 คู่ 🎉 ${p.mistakes > 0 ? `• พลาด ${p.mistakes} ครั้ง` : '• แม่นยำ 100%'}`
+                        : `ถูก ${p.matchedCount}/5 คู่ ${p.mistakes > 0 ? `• พลาด ${p.mistakes} ครั้ง` : ''}`;
+
+                    return `
+                    <div class="flex items-center justify-between p-2.5 sm:p-3 rounded-2xl ${rankNum === 1 && p.matchedCount > 0 ? 'bg-[#FFF9F0] border-2 border-[#F7941D]' : 'bg-[#F8FAF5] border border-[#D4E2C4]'}">
                         <div class="flex items-center gap-3 min-w-0">
-                            <span class="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs text-white shrink-0 ${idx === 0 ? 'bg-[#F7941D]' : idx === 1 ? 'bg-[#72934C]' : idx === 2 ? 'bg-[#516E32]' : 'bg-[#2C431C]'}">
-                                #${idx + 1}
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center font-black text-sm shrink-0 ${rankBadgeClass}">
+                                ${rankNum}
                             </span>
                             <div class="min-w-0">
-                                <div class="font-bold text-sm text-[#2C431C] truncate">${item.name}</div>
-                                <div class="text-xs font-semibold text-[#516E32]">จับคู่ครบ 5ส. ${item.mistakes > 0 ? `• พลาด ${item.mistakes} ครั้ง` : '• แม่นยำ 100%!'}</div>
+                                <div class="font-bold text-sm text-[#2C431C] truncate flex items-center gap-1.5">
+                                    <span>${p.name}</span>
+                                    ${rankNum === 1 && p.matchedCount > 0 ? '<i class="fa-solid fa-crown text-[#F7941D] text-xs"></i>' : ''}
+                                </div>
+                                <div class="text-xs font-semibold ${p.finished ? 'text-[#516E32]' : 'text-[#5A6D4A]'}">${scoreDetail}</div>
                             </div>
                         </div>
-                        <span class="px-2.5 py-1 rounded-lg bg-white border border-[#D4E2C4] text-xs font-bold text-[#4B5E3C] shrink-0">
-                            ${item.timeElapsed.toFixed(1)} วินาที
-                        </span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="px-2.5 py-1 rounded-lg ${p.finished ? 'bg-[#516E32] text-white' : 'bg-white border border-[#D4E2C4] text-[#4B5E3C]'} text-xs font-bold font-mono">
+                                ${timeBadge}
+                            </span>
+                        </div>
                     </div>
-                `).join('');
+                `;
+                }).join('');
             }
         }
 
@@ -1767,7 +1824,13 @@
                 showToast('กรุณากด "รอบใหม่" ก่อนเพิ่มผู้เล่นครับ', 'warning');
                 return;
             }
-            for (let i = 0; i < 2; i++) {
+            if (hostState.players.length >= MAX_PLAYERS) {
+                showToast(`ห้องเต็มแล้ว (รองรับผู้เล่นสูงสุด ${MAX_PLAYERS} คน)`, 'warning');
+                return;
+            }
+            const slotsLeft = MAX_PLAYERS - hostState.players.length;
+            const toAdd = Math.min(2, slotsLeft);
+            for (let i = 0; i < toAdd; i++) {
                 const idx = hostState.players.length % BOT_NAMES.length;
                 hostState.players.push({
                     id: `bot-${Date.now()}-${i}-${Math.random()}`,
@@ -1777,6 +1840,7 @@
                     mistakes: 0,
                     finished: false,
                     finishTime: null,
+                    lastMatchTime: null,
                     isBot: true
                 });
             }
@@ -1799,13 +1863,14 @@
                     if (hostState.phase !== 'PLAYING' || bot.finished) return;
                     step++;
                     bot.matchedCount = step;
+                    bot.lastMatchTime = Math.max(1.5, (hostState.duration - hostState.timeLeft) + Math.random() * 0.9);
                     if (step < 5) {
                         updateHostUI();
                         setTimeout(nextStep, 2200 + Math.random() * 2800);
                     } else {
                         bot.finished = true;
                         bot.mistakes = Math.floor(Math.random() * 3);
-                        bot.finishTime = Math.max(5, (hostState.duration - hostState.timeLeft) + Math.random() * 0.9);
+                        bot.finishTime = bot.lastMatchTime;
                         hostState.leaderboard.push({
                             playerId: bot.id,
                             name: bot.name,
@@ -2001,12 +2066,14 @@
                     playerState.isChecking = false;
 
                     if (playerState.matchedCount < 5) {
+                        const currentElapsed = Math.max(0.1, (Date.now() - playerState.startTimeMs) / 1000);
                         showToast(`ถูกต้อง! ${PAIR_NAMES[c1.pairId]} (${playerState.matchedCount}/5)`, 'success');
                         if (playerState.conn) {
                             playerState.conn.send({
                                 type: 'PROGRESS',
                                 matchedCount: playerState.matchedCount,
-                                mistakes: playerState.mistakes
+                                mistakes: playerState.mistakes,
+                                timeElapsed: currentElapsed
                             });
                         }
                     } else {
@@ -2118,6 +2185,12 @@
         }
 
         function handlePlayerReceiveData(data) {
+            if (data.type === 'ROOM_FULL') {
+                showToast(`ห้องนี้มีผู้เล่นครบ ${data.maxPlayers || MAX_PLAYERS} คนแล้ว ไม่สามารถเข้าร่วมได้`, 'error');
+                resetJoinButton();
+                if (playerState.conn) playerState.conn.close();
+                return;
+            }
             if (data.type === 'JOIN_ACK') {
                 playerState.phase = 'WAITING';
                 playerState.matchedCount = 0;
