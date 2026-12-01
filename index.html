@@ -1143,6 +1143,92 @@
                     </g>
                 </svg>`,
 
+                // 8.png: โต๊ะทำงานคอมพิวเตอร์สะอาดเรียบร้อย + แท่นวางจอ + แก้วปากกา + กระถางต้นไม้
+                desk: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="deskTopGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#E7BA7C"/>
+                            <stop offset="100%" stop-color="#D49E59"/>
+                        </linearGradient>
+                        <linearGradient id="cupMetal" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#9CA3AF"/>
+                            <stop offset="50%" stop-color="#6B7280"/>
+                            <stop offset="100%" stop-color="#4B5563"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="800" height="500" rx="28" fill="#FAF7FC"/>
+                    <!-- Floor Shadow -->
+                    <rect x="70" y="452" width="660" height="12" rx="6" fill="#CBD5E1" opacity="0.55"/>
+                    <!-- Wooden Desk Surface -->
+                    <polygon points="75,355 725,355 745,428 55,428" fill="url(#deskTopGrad)"/>
+                    <rect x="55" y="428" width="690" height="24" rx="4" fill="#C48F4B"/>
+
+                    <!-- Left: Metallic Pen Holder & 4 Colored Pens -->
+                    <g>
+                        <ellipse cx="143" cy="380" rx="46" ry="9" fill="#B58242" opacity="0.45"/>
+                        <g transform="rotate(-14 122 285)">
+                            <rect x="115" y="218" width="13" height="75" rx="4" fill="#881337"/>
+                            <polygon points="115,218 121.5,204 128,218" fill="#FDE68A"/>
+                        </g>
+                        <g transform="rotate(-6 136 285)">
+                            <rect x="130" y="212" width="13" height="80" rx="4" fill="#0F766E"/>
+                            <polygon points="130,212 136.5,198 143,212" fill="#E2E8F0"/>
+                        </g>
+                        <g transform="rotate(4 151 285)">
+                            <rect x="145" y="218" width="13" height="75" rx="4" fill="#D97706"/>
+                            <polygon points="145,218 151.5,204 158,218" fill="#FEF3C7"/>
+                        </g>
+                        <g transform="rotate(13 166 285)">
+                            <rect x="160" y="222" width="13" height="72" rx="4" fill="#1D4ED8"/>
+                            <polygon points="160,222 166.5,208 173,222" fill="#DBEAFE"/>
+                        </g>
+                        <rect x="103" y="282" width="80" height="98" rx="8" fill="url(#cupMetal)"/>
+                        <line x1="106" y1="286" x2="180" y2="376" stroke="#374151" stroke-width="2" opacity="0.35"/>
+                        <line x1="180" y1="286" x2="106" y2="376" stroke="#374151" stroke-width="2" opacity="0.35"/>
+                        <rect x="101" y="280" width="84" height="8" rx="4" fill="#D1D5DB"/>
+                    </g>
+
+                    <!-- Center: Wooden Monitor Riser & Computer Monitor -->
+                    <g>
+                        <ellipse cx="405" cy="380" rx="105" ry="10" fill="#B58242" opacity="0.45"/>
+                        <polygon points="314,336 496,336 502,346 308,346" fill="#E6B97A"/>
+                        <rect x="308" y="346" width="194" height="32" rx="4" fill="#C99452" stroke="#B07D3E" stroke-width="2"/>
+                        <!-- Monitor Stand -->
+                        <ellipse cx="405" cy="336" rx="74" ry="9" fill="#1F2937"/>
+                        <rect x="383" y="276" width="44" height="60" rx="4" fill="#111827"/>
+                        <!-- Monitor Frame & Screen -->
+                        <rect x="264" y="74" width="282" height="208" rx="14" fill="#1F2937" stroke="#111827" stroke-width="4"/>
+                        <rect x="280" y="90" width="250" height="166" rx="4" fill="#374151"/>
+                        <polygon points="280,90 420,90 335,256 280,256" fill="#FFFFFF" opacity="0.06"/>
+                        <rect x="398" y="265" width="14" height="6" rx="2" fill="#E5E7EB"/>
+                        <circle cx="522" cy="268" r="2.5" fill="#9CA3AF"/>
+                    </g>
+
+                    <!-- Foreground: Wireless Keyboard & Mouse -->
+                    <g>
+                        <polygon points="222,392 452,392 468,416 206,416" fill="#1F2937" stroke="#111827" stroke-width="2"/>
+                        <line x1="226" y1="398" x2="448" y2="398" stroke="#4B5563" stroke-width="3" stroke-dasharray="10 4"/>
+                        <line x1="220" y1="405" x2="454" y2="405" stroke="#4B5563" stroke-width="3" stroke-dasharray="12 4"/>
+                        <line x1="214" y1="412" x2="460" y2="412" stroke="#4B5563" stroke-width="3" stroke-dasharray="14 4"/>
+
+                        <ellipse cx="548" cy="414" rx="28" ry="7" fill="#B58242" opacity="0.45"/>
+                        <ellipse cx="548" cy="404" rx="26" ry="13" fill="#1F2937" stroke="#111827" stroke-width="2"/>
+                        <line x1="548" y1="393" x2="548" y2="401" stroke="#6B7280" stroke-width="3" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- Right: Small Potted Green Plant -->
+                    <g>
+                        <ellipse cx="662" cy="380" rx="44" ry="8" fill="#B58242" opacity="0.45"/>
+                        <ellipse cx="662" cy="212" rx="18" ry="54" fill="#2E7D32"/>
+                        <ellipse cx="636" cy="228" rx="16" ry="46" transform="rotate(-28 636 228)" fill="#388E3C"/>
+                        <ellipse cx="688" cy="228" rx="16" ry="46" transform="rotate(28 688 228)" fill="#388E3C"/>
+                        <ellipse cx="624" cy="254" rx="14" ry="36" transform="rotate(-52 624 254)" fill="#4CAF50"/>
+                        <ellipse cx="700" cy="254" rx="14" ry="36" transform="rotate(52 700 254)" fill="#4CAF50"/>
+                        <polygon points="622,284 702,284 692,376 632,376" fill="#E7E2D8" stroke="#D6D0C4" stroke-width="2"/>
+                        <rect x="618" y="278" width="88" height="14" rx="4" fill="#F3F0EA"/>
+                    </g>
+                </svg>`,
+
                 // 10.png: เช็คลิสต์ + นาฬิกาฝั่งซ้าย (พื้นฟ้าอ่อน) | รูปคน 2 คน + เครื่องหมายถูกสีเขียวฝั่งขวา
                 habit: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
                     <rect width="800" height="500" rx="28" fill="#FFF9F7"/>
