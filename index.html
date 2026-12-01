@@ -425,9 +425,14 @@
                             <i class="fa-solid fa-users text-[#72934C]"></i>
                             <span>รายชื่อพนักงานในห้อง</span>
                         </h2>
-                        <button onclick="clearSimulatedPlayers()" class="text-xs font-semibold text-[#6E825E] hover:text-rose-600 transition-colors cursor-pointer">
-                            <i class="fa-solid fa-trash-can mr-1"></i> ล้างผู้เล่นจำลอง
-                        </button>
+                        <div class="flex items-center gap-2">
+                            <button onclick="clearSimulatedPlayers()" class="px-2.5 py-1 rounded-lg bg-[#F4F7F0] hover:bg-[#E2ECDA] text-xs font-semibold text-[#5A6D4A] border border-[#D4E2C4] transition-colors cursor-pointer">
+                                <i class="fa-solid fa-robot mr-1"></i> ล้างผู้เล่นจำลอง
+                            </button>
+                            <button onclick="clearAllPlayers()" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-600 border border-rose-200 transition-colors cursor-pointer">
+                                <i class="fa-solid fa-trash-can mr-1"></i> ล้างผู้เล่นทั้งหมด
+                            </button>
+                        </div>
                     </div>
                     <div id="host-players-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-80 overflow-y-auto pr-1">
                         <!-- Rendered dynamically -->
@@ -747,6 +752,7 @@
             roomCode: '',
             name: '',
             conn: null,
+            wasKicked: false,
             phase: 'JOIN', // JOIN | WAITING | PLAYING | FINISHED
             boardCards: [],
             selectedIndices: [],
@@ -1750,6 +1756,9 @@
                                 ${statusText}
                             </div>
                         </div>
+                        <button onclick="removeSinglePlayer('${p.id.replace(/'/g, "\\'")}')" title="ลบผู้เล่นนี้ออกจากห้อง" class="w-7 h-7 rounded-lg text-[#8A9B7D] hover:bg-rose-100 hover:text-rose-600 flex items-center justify-center transition-colors shrink-0 cursor-pointer">
+                            <i class="fa-solid fa-xmark text-sm"></i>
+                        </button>
                     </div>
                 `;
                 }).join('');
@@ -1851,6 +1860,59 @@
         function clearSimulatedPlayers() {
             hostState.players = hostState.players.filter(p => !p.isBot);
             updateHostUI();
+        }
+
+        function clearAllPlayers() {
+            if (hostState.players.length === 0) {
+                showToast('ยังไม่มีผู้เล่นในห้อง', 'info');
+                return;
+            }
+            if (hostState.timerInterval) clearInterval(hostState.timerInterval);
+
+            hostState.players.forEach(p => {
+                if (p.conn) {
+                    try {
+                        p.conn.send({ type: 'KICKED', reason: 'ผู้ควบคุมเกมล้างรายชื่อผู้เล่นแล้ว สามารถเข้าเล่นรอบใหม่ได้' });
+                        setTimeout(() => {
+                            try { p.conn.close(); } catch (e) {}
+                        }, 150);
+                    } catch (e) {}
+                }
+            });
+
+            hostState.players = [];
+            hostState.leaderboard = [];
+            hostState.phase = 'LOBBY';
+            hostState.timeLeft = hostState.duration;
+
+            document.getElementById('host-phase-label').textContent = 'รอผู้เล่นสแกน QR';
+            document.getElementById('host-phase-label').className = 'px-3 py-1 rounded-full text-xs font-bold bg-[#EDF3E6] text-[#3B5423]';
+            document.getElementById('btn-start-game').disabled = false;
+            document.getElementById('btn-start-game').classList.remove('opacity-50', 'cursor-not-allowed');
+
+            updateHostTimerDisplay();
+            updateHostUI();
+            showToast('ล้างรายชื่อผู้เล่นทั้งหมดเรียบร้อยแล้ว! พร้อมรับผู้เล่นชุดใหม่', 'success');
+        }
+
+        function removeSinglePlayer(playerId) {
+            const idx = hostState.players.findIndex(p => p.id === playerId);
+            if (idx === -1) return;
+
+            const target = hostState.players[idx];
+            if (target.conn) {
+                try {
+                    target.conn.send({ type: 'KICKED', reason: 'คุณถูกนำออกจากห้องโดยผู้ควบคุมเกม' });
+                    setTimeout(() => {
+                        try { target.conn.close(); } catch (e) {}
+                    }, 150);
+                } catch (e) {}
+            }
+
+            hostState.players.splice(idx, 1);
+            hostState.leaderboard = hostState.leaderboard.filter(item => item.playerId !== playerId);
+            updateHostUI();
+            showToast(`ลบผู้เล่น "${target.name}" ออกจากห้องแล้ว`, 'info');
         }
 
         function simulateBotsMatching() {
@@ -2135,6 +2197,7 @@
 
             playerState.roomCode = roomCode;
             playerState.name = playerName;
+            playerState.wasKicked = false;
 
             const btn = document.getElementById('btn-join-submit');
             btn.disabled = true;
@@ -2157,8 +2220,10 @@
                     conn.on('data', (data) => handlePlayerReceiveData(data));
 
                     conn.on('close', () => {
-                        statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>การเชื่อมต่อหลุด</span>';
-                        showToast('การเชื่อมต่อกับผู้ควบคุมเกมหลุด กรุณาสแกนเข้าใหม่', 'error');
+                        if (!playerState.wasKicked) {
+                            statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>การเชื่อมต่อหลุด</span>';
+                            showToast('การเชื่อมต่อกับผู้ควบคุมเกมหลุด กรุณาสแกนเข้าใหม่', 'error');
+                        }
                     });
 
                     conn.on('error', () => {
@@ -2185,6 +2250,35 @@
         }
 
         function handlePlayerReceiveData(data) {
+            if (data.type === 'KICKED') {
+                playerState.wasKicked = true;
+                if (playerState.timerInterval) clearInterval(playerState.timerInterval);
+                playerState.phase = 'JOIN';
+                playerState.matchedCount = 0;
+                playerState.mistakes = 0;
+                playerState.selectedIndices = [];
+                playerState.matchedCardIds = new Set();
+                playerState.isChecking = false;
+
+                if (playerState.conn) {
+                    try { playerState.conn.close(); } catch (e) {}
+                    playerState.conn = null;
+                }
+                if (peer) {
+                    try { peer.destroy(); } catch (e) {}
+                    peer = null;
+                }
+
+                document.getElementById('player-screen-game').classList.add('hidden');
+                document.getElementById('player-screen-join').classList.remove('hidden');
+                document.getElementById('player-header-badge').classList.add('hidden');
+                document.getElementById('player-header-badge').classList.remove('flex');
+                document.getElementById('player-connection-status').innerHTML =
+                    '<span class="w-1.5 h-1.5 rounded-full bg-[#C6DAA9]"></span><span>ยังไม่เชื่อมต่อห้อง</span>';
+                resetJoinButton();
+                showToast(data.reason || 'ผู้ควบคุมเกมล้างรายชื่อผู้เล่นแล้ว สามารถเข้าเล่นรอบใหม่ได้', 'info');
+                return;
+            }
             if (data.type === 'ROOM_FULL') {
                 showToast(`ห้องนี้มีผู้เล่นครบ ${data.maxPlayers || MAX_PLAYERS} คนแล้ว ไม่สามารถเข้าร่วมได้`, 'error');
                 resetJoinButton();
