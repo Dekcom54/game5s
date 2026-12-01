@@ -1531,6 +1531,8 @@
                     btn.className = 'dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-[#D4E2C4] bg-[#F4F7F0] text-[#2C431C] hover:bg-[#EDF3E6] hover:border-[#72934C] cursor-pointer';
                 }
             });
+        }
+
         function generateUniqueCardOrder(usedOrders, prevOrderKey = '') {
             const baseIds = CARDS_5S.map(c => c.id);
             let bestOrder = [...baseIds];
