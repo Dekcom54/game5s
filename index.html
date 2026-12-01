@@ -235,6 +235,329 @@
                         <i class="fa-solid fa-arrow-left"></i>
                     </button>
                     <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 class="text-lg sm:text-xl font-extrabold text-[#2C431C]">ห้องควบคุมเกม 5ส.</h1>
+                            <span id="host-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+                                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> กำลังสร้างห้อง...
+                            </span>
+                        </div>
+                        <p class="text-xs text-[#5A6D4A]">
+                            รหัสห้อง: <strong id="header-room-code" class="text-[#2C431C] font-mono text-sm tracking-wider">----</strong>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Header Quick Actions -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-sound-toggle" onclick="toggleSound()" class="px-3 py-2 rounded-xl bg-[#F4F7F0] hover:bg-[#E2ECDA] text-[#2C431C] text-xs font-bold border border-[#D4E2C4] transition-colors cursor-pointer">
+                        <i class="fa-solid fa-volume-high mr-1"></i> <span class="hidden sm:inline">เสียง: เปิด</span>
+                    </button>
+                    <button onclick="openSimulatorModal()" class="px-3 py-2 rounded-xl bg-[#F4F7F0] hover:bg-[#E2ECDA] text-[#2C431C] text-xs font-bold border border-[#D4E2C4] transition-colors cursor-pointer">
+                        <i class="fa-solid fa-mobile-screen mr-1 text-[#72934C]"></i> <span class="hidden sm:inline">จำลองมือถือ</span>
+                    </button>
+                    <button onclick="openModal('modal-answers')" class="px-3 py-2 rounded-xl bg-[#F4F7F0] hover:bg-[#E2ECDA] text-[#2C431C] text-xs font-bold border border-[#D4E2C4] transition-colors cursor-pointer">
+                        <i class="fa-solid fa-images mr-1 text-[#F7941D]"></i> <span>เฉลย 5ส.</span>
+                    </button>
+                    <button onclick="openModal('modal-github')" class="px-3 py-2 rounded-xl bg-[#2C431C] hover:bg-[#1E2F12] text-white text-xs font-bold transition-colors cursor-pointer">
+                        <i class="fa-brands fa-github mr-1"></i> <span class="hidden sm:inline">วิธีขึ้น GitHub</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Host Dashboard Content -->
+        <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left Column: QR Code & Game Controls -->
+            <div class="lg:col-span-4 flex flex-col gap-5">
+                <!-- QR Code Join Card -->
+                <div class="bg-white rounded-3xl p-5 shadow-md border border-[#D4E2C4] text-center">
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EDF3E6] text-[#3B5423] text-xs font-bold mb-3">
+                        <i class="fa-solid fa-qrcode text-[#72934C]"></i>
+                        <span>สแกน QR Code เพื่อเข้าสู่เกม</span>
+                    </div>
+
+                    <div id="qrcode" class="p-3 bg-white rounded-2xl border-2 border-dashed border-[#C9DBB4] inline-block mb-3"></div>
+
+                    <div class="bg-[#F4F7F0] rounded-2xl p-3 border border-[#D4E2C4] mb-3">
+                        <div class="text-xs text-[#5A6D4A] font-medium">หรือเข้าผ่านรหัสห้อง</div>
+                        <div id="qr-room-code" class="text-3xl font-black font-mono tracking-[0.25em] text-[#2C431C]">----</div>
+                    </div>
+
+                    <button onclick="copyJoinLink()" class="w-full py-2.5 px-4 rounded-xl bg-[#EDF3E6] hover:bg-[#DFEAD2] text-[#2C431C] font-bold text-xs transition-colors cursor-pointer">
+                        <i class="fa-solid fa-link mr-1.5 text-[#72934C]"></i> คัดลอกลิงก์เข้าเล่นส่งในแชต
+                    </button>
+                </div>
+
+                <!-- Timer & Control Panel -->
+                <div class="bg-white rounded-3xl p-5 shadow-md border border-[#D4E2C4] flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-[#5A6D4A] uppercase tracking-wider">สถานะเกม</span>
+                        <span id="host-phase-label" class="px-3 py-1 rounded-full text-xs font-bold bg-[#EDF3E6] text-[#3B5423]">รอผู้เล่นสแกน QR</span>
+                    </div>
+
+                    <!-- Countdown Display -->
+                    <div class="bg-gradient-to-br from-[#2C431C] to-[#516E32] text-white rounded-2xl p-5 text-center shadow-inner">
+                        <div class="text-xs text-[#D5E6BE] font-semibold mb-1">เวลาคงเหลือ</div>
+                        <div id="host-timer-display" class="text-5xl font-black font-mono tracking-wider">01:00</div>
+                        <div class="w-full h-2.5 bg-white/20 rounded-full overflow-hidden mt-3">
+                            <div id="host-timer-bar" class="h-full bg-[#F7941D] rounded-full transition-all duration-1000" style="width: 100%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Duration Selector -->
+                    <div>
+                        <div class="text-xs font-bold text-[#5A6D4A] mb-2">ตั้งเวลาการแข่งขัน</div>
+                        <div class="grid grid-cols-4 gap-2">
+                            <button onclick="setGameDuration(30)" data-sec="30" class="dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-[#D4E2C4] bg-[#F4F7F0] text-[#2C431C] hover:bg-[#EDF3E6] hover:border-[#72934C] cursor-pointer">30 วิ</button>
+                            <button onclick="setGameDuration(60)" data-sec="60" class="dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border-2 border-[#72934C] bg-[#EDF3E6] text-[#2C431C] cursor-pointer">60 วิ</button>
+                            <button onclick="setGameDuration(90)" data-sec="90" class="dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-[#D4E2C4] bg-[#F4F7F0] text-[#2C431C] hover:bg-[#EDF3E6] hover:border-[#72934C] cursor-pointer">90 วิ</button>
+                            <button onclick="setGameDuration(120)" data-sec="120" class="dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-[#D4E2C4] bg-[#F4F7F0] text-[#2C431C] hover:bg-[#EDF3E6] hover:border-[#72934C] cursor-pointer">2 นาที</button>
+                        </div>
+                    </div>
+
+                    <!-- Primary Action Buttons -->
+                    <div class="grid grid-cols-2 gap-3 pt-1">
+                        <button id="btn-start-game" onclick="hostStartGame()" class="col-span-2 py-3.5 px-5 rounded-2xl bg-[#F7941D] hover:bg-[#E07E0E] text-white font-extrabold text-base shadow-lg shadow-[#F7941D]/30 transition-all cursor-pointer">
+                            <i class="fa-solid fa-play mr-2"></i> กดเริ่มเกม (เปิดป้าย 5ส.)
+                        </button>
+                        <button onclick="hostResetGame()" class="py-2.5 px-3 rounded-xl bg-[#F4F7F0] hover:bg-[#E2ECDA] text-[#2C431C] font-bold text-xs border border-[#D4E2C4] transition-colors cursor-pointer">
+                            <i class="fa-solid fa-rotate-right mr-1"></i> รอบใหม่ / รีเซ็ต
+                        </button>
+                        <button onclick="addSimulatedPair()" class="py-2.5 px-3 rounded-xl bg-[#EDF3E6] hover:bg-[#DFEAD2] text-[#3B5423] font-bold text-xs border border-[#C9DBB4] transition-colors cursor-pointer">
+                            <i class="fa-solid fa-user-plus mr-1"></i> + เพิ่มผู้เล่นจำลอง
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Stats, Players & Live Leaderboard -->
+            <div class="lg:col-span-8 flex flex-col gap-5">
+                <!-- Quick Stats Bar -->
+                <div class="grid grid-cols-3 gap-3 sm:gap-4">
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4]">
+                        <div class="text-xs font-semibold text-[#5A6D4A] mb-1">ผู้เข้าเล่นทั้งหมด</div>
+                        <div id="stat-total-players" class="text-2xl sm:text-3xl font-black text-[#2C431C]">0</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4]">
+                        <div class="text-xs font-semibold text-[#5A6D4A] mb-1">จับคู่สำเร็จแล้ว</div>
+                        <div id="stat-matched-pairs" class="text-2xl sm:text-3xl font-black text-[#516E32]">0 คู่</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4]">
+                        <div class="text-xs font-semibold text-[#5A6D4A] mb-1">จำนวนคู่ทั้งหมด</div>
+                        <div id="stat-possible-pairs" class="text-2xl sm:text-3xl font-black text-[#F7941D]">0 คู่</div>
+                    </div>
+                </div>
+
+                <!-- Odd Player Notice -->
+                <div id="odd-player-warning" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-3.5 text-xs flex items-center gap-2.5">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-500 text-base shrink-0"></i>
+                    <span>จำนวนผู้เล่นขณะนี้เป็นเลขคี่ ระบบจะแจกป้ายให้ครบคู่และจะมี 1 ท่านที่ยังไม่มีคู่ (แนะนำเพิ่มผู้เล่นอีก 1 ท่านให้ครบคู่ครับ)</span>
+                </div>
+
+                <!-- Live Leaderboard -->
+                <div class="bg-white rounded-3xl p-5 shadow-md border border-[#D4E2C4]">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-base font-extrabold text-[#2C431C] flex items-center gap-2">
+                            <i class="fa-solid fa-trophy text-[#F7941D]"></i>
+                            <span>อันดับคู่ที่จับคู่สำเร็จ (Live Leaderboard)</span>
+                        </h2>
+                    </div>
+                    <div id="host-leaderboard-list" class="flex flex-col gap-2.5 max-h-60 overflow-y-auto pr-1">
+                        <div class="text-center py-6 text-[#6E825E] text-sm">ยังไม่มีผู้จับคู่สำเร็จ — เมื่อผู้เล่นหาคู่เจอและกรอกรหัสคู่ จะแสดงผลที่นี่ทันที</div>
+                    </div>
+                </div>
+
+                <!-- Connected Players List -->
+                <div class="bg-white rounded-3xl p-5 shadow-md border border-[#D4E2C4] flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h2 class="text-base font-extrabold text-[#2C431C] flex items-center gap-2">
+                            <i class="fa-solid fa-users text-[#72934C]"></i>
+                            <span>รายชื่อพนักงานในห้อง</span>
+                        </h2>
+                        <button onclick="clearSimulatedPlayers()" class="text-xs font-semibold text-[#6E825E] hover:text-rose-600 transition-colors cursor-pointer">
+                            <i class="fa-solid fa-trash-can mr-1"></i> ล้างผู้เล่นจำลอง
+                        </button>
+                    </div>
+                    <div id="host-players-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-80 overflow-y-auto pr-1">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 3. PLAYER MOBILE VIEW                                                 -->
+    <!-- ===================================================================== -->
+    <section id="view-player" class="hidden flex-1 flex flex-col min-h-screen bg-gradient-to-b from-[#2C431C] via-[#3F5A28] to-[#233616] text-white relative">
+        <!-- Player Top Bar -->
+        <header class="px-4 py-3 bg-[#1E2F12]/70 backdrop-blur-md border-b border-white/10 flex items-center justify-between sticky top-0 z-20">
+            <div class="flex items-center gap-2.5">
+                <button onclick="confirmBackToLanding()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm cursor-pointer">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </button>
+                <div>
+                    <div class="text-sm font-extrabold leading-tight">เกมจับคู่ป้าย 5ส.</div>
+                    <div id="player-connection-status" class="text-[11px] text-[#C6DAA9] flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#C6DAA9]"></span>
+                        <span>ยังไม่เชื่อมต่อห้อง</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="player-header-badge" class="hidden items-center gap-2 bg-white/10 border border-white/20 px-3 py-1 rounded-xl">
+                <span class="text-[11px] text-[#D5E6BE]">รหัสของคุณ</span>
+                <span id="player-my-code" class="text-base font-black font-mono text-[#F7941D]">---</span>
+            </div>
+        </header>
+
+        <!-- Screen A: Player Join Form -->
+        <div id="player-screen-join" class="flex-1 flex items-center justify-center p-5">
+            <div class="w-full max-w-md bg-white text-[#2C431C] rounded-3xl p-6 sm:p-8 shadow-2xl border-t-8 border-[#F7941D]">
+                <div class="text-center mb-6">
+                    <div class="w-16 h-16 rounded-2xl bg-[#EDF3E6] text-[#516E32] flex items-center justify-center text-3xl mx-auto mb-3">
+                        <i class="fa-solid fa-id-badge"></i>
+                    </div>
+                    <h2 class="text-2xl font-extrabold">เข้าร่วมเกมจับคู่ 5ส.</h2>
+                    <p class="text-sm text-[#5A6D4A] mt-1">กรอกรหัสห้อง 4 หลักและชื่อของคุณเพื่อรับป้าย</p>
+                </div>
+
+                <form onsubmit="handlePlayerJoin(event)" class="flex flex-col gap-4">
+                    <div>
+                        <label for="input-room-code" class="block text-xs font-bold text-[#4B5E3C] mb-1.5">รหัสห้อง 4 หลัก (ดูบนจอใหญ่)</label>
+                        <input id="input-room-code" type="text" inputmode="numeric" maxlength="4" required placeholder="เช่น 4829"
+                            class="w-full px-4 py-3 rounded-2xl border-2 border-[#D4E2C4] focus:border-[#72934C] focus:outline-none text-center text-2xl font-black font-mono tracking-[0.3em] bg-[#F8FAF5]">
+                    </div>
+                    <div>
+                        <label for="input-player-name" class="block text-xs font-bold text-[#4B5E3C] mb-1.5">ชื่อเล่น / แผนกของคุณ</label>
+                        <input id="input-player-name" type="text" maxlength="24" required placeholder="เช่น สมชาย (ผลิต)"
+                            class="w-full px-4 py-3 rounded-2xl border-2 border-[#D4E2C4] focus:border-[#72934C] focus:outline-none text-base font-semibold bg-[#F8FAF5]">
+                    </div>
+                    <button id="btn-join-submit" type="submit" class="mt-2 w-full py-3.5 rounded-2xl bg-[#F7941D] hover:bg-[#E07E0E] text-white font-extrabold text-base shadow-lg shadow-[#F7941D]/30 transition-all cursor-pointer">
+                        <i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Screen B: Player Active Game Screen -->
+        <div id="player-screen-game" class="hidden flex-1 flex flex-col items-center justify-center p-5 gap-4 max-w-md w-full mx-auto">
+            <!-- Greeting & Status -->
+            <div class="w-full flex items-center justify-between text-xs">
+                <span id="player-greeting" class="font-bold text-[#E6F0DA]">ผู้เล่น: -</span>
+                <span id="player-timer-text" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1E2F12]/80 border border-white/15 font-mono font-bold text-[#F7941D]">
+                    <i class="fa-regular fa-clock"></i>
+                    <span>01:00</span>
+                </span>
+            </div>
+
+            <!-- Timer Progress Bar -->
+            <div id="player-timer-bar-wrap" class="hidden w-full h-2 bg-white/15 rounded-full overflow-hidden">
+                <div id="player-timer-bar" class="h-full bg-[#F7941D] transition-all duration-1000" style="width: 100%"></div>
+            </div>
+
+            <!-- Status Pill -->
+            <div id="player-status-pill" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-[#E6F0DA]">
+                <i class="fa-solid fa-hourglass-half animate-spin"></i>
+                <span>รอผู้ควบคุมเกมกดเริ่ม...</span>
+            </div>
+
+            <!-- 3D Flippable 5S Card -->
+            <div class="card-scene my-1">
+                <div id="player-card-3d" class="card-3d">
+                    <!-- Back Face (Visible first after scanning QR) -->
+                    <div class="card-face card-back-pattern flex flex-col items-center justify-center p-6 border-4 border-white/25 text-center">
+                        <div class="w-20 h-20 rounded-full bg-white/15 border-2 border-[#F7941D] flex items-center justify-center font-black text-3xl mb-3 shadow-lg animate-pulse-soft">
+                            5ส.
+                        </div>
+                        <div class="text-lg font-extrabold tracking-wide">ด้านหลังป้าย 5ส.</div>
+                        <p class="text-xs text-[#E6F0DA] mt-1 max-w-[220px]">ถือมือถือเตรียมพร้อมไว้ เมื่อผู้ควบคุมกดเริ่ม ป้ายจะพลิกแสดงภาพทันที!</p>
+                    </div>
+                    <!-- Front Face (Revealed on Start) -->
+                    <div id="player-card-front" class="card-face card-face-front flex items-center justify-center p-2 border-4 border-white">
+                        <!-- Filled dynamically with 5S image -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Partner Code Verification Form -->
+            <div id="player-match-controls" class="hidden w-full bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-4">
+                <p class="text-xs text-center text-[#E6F0DA] mb-2.5 font-medium">
+                    เมื่อเดินหาคู่ที่ถูกต้องเจอแล้ว กรอก <strong>รหัส 3 หลัก</strong> บนหน้าจอมือถือของคู่คุณ
+                </p>
+                <form onsubmit="handleVerifyMatch(event)" class="flex gap-2">
+                    <input id="input-partner-code" type="text" inputmode="numeric" maxlength="3" required placeholder="รหัส 3 หลักของคู่"
+                        class="flex-1 px-4 py-3 rounded-2xl bg-white text-[#2C431C] font-black font-mono text-center text-lg tracking-widest border-2 border-transparent focus:border-[#F7941D] focus:outline-none">
+                    <button type="submit" class="px-5 py-3 rounded-2xl bg-[#F7941D] hover:bg-[#E07E0E] text-white font-extrabold text-sm shadow-lg cursor-pointer shrink-0">
+                        ยืนยันคู่
+                    </button>
+                </form>
+            </div>
+
+            <!-- Matched Success Banner -->
+            <div id="player-matched-banner" class="hidden w-full bg-emerald-500/20 border-2 border-emerald-400 rounded-3xl p-4 text-center">
+                <div class="text-2xl mb-1">🎉 จับคู่สำเร็จแล้ว!</div>
+                <p id="player-matched-detail" class="text-sm font-bold text-emerald-200"></p>
+            </div>
+
+            <!-- Time Up Banner -->
+            <div id="player-timeup-banner" class="hidden w-full bg-rose-500/20 border-2 border-rose-400 rounded-3xl p-4 text-center">
+                <div class="text-xl font-extrabold mb-1">⏰ หมดเวลาการแข่งขัน!</div>
+                <p class="text-xs text-rose-100">รอผู้ควบคุมเกมเฉลยคำตอบหรือเริ่มรอบถัดไปได้เลยครับ</p>
+            </div>
+        </div>
+
+        <!-- 3-2-1 Countdown Overlay -->
+        <div id="countdown-overlay" class="hidden fixed inset-0 z-50 bg-[#1E2F12]/90 backdrop-blur-md flex flex-col items-center justify-center text-white">
+            <div class="text-sm font-bold text-[#D5E6BE] uppercase tracking-widest mb-2">เตรียมพร้อมเปิดป้าย!</div>
+            <div id="countdown-number" class="text-9xl font-black text-[#F7941D] drop-shadow-2xl">3</div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODALS (ANSWER KEY, GITHUB GUIDE, SIMULATOR)                          -->
+    <!-- ===================================================================== -->
+
+    <!-- Modal 1: 5S Answer Key & HD Image Downloader -->
+    <div id="modal-answers" class="hidden fixed inset-0 z-50 bg-[#1E2F12]/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#F4F7F0] rounded-3xl w-full max-w-4xl max-h-[90vh] shadow-2xl border border-[#C9DBB4] flex flex-col overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 bg-white border-b border-[#D4E2C4] flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-lg font-extrabold text-[#2C431C] flex items-center gap-2">
+                        <i class="fa-solid fa-images text-[#F7941D]"></i>
+                        <span>เฉลยป้ายจับคู่ 5ส. ทั้ง 5 คู่ (เวอร์ชันคมชัด HD)</span>
+                    </h3>
+                    <p class="text-xs text-[#5A6D4A]">สามารถกดดาวน์โหลดเป็นไฟล์ images1.png – images10.png ไปอัปขึ้น GitHub ได้ทันที</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="downloadAllCardsPNG()" class="px-4 py-2 rounded-xl bg-[#F7941D] hover:bg-[#E07E0E] text-white font-bold text-xs shadow cursor-pointer">
+                        <i class="fa-solid fa-download mr-1.5"></i> ดาวน์โหลดครบ 10 รูป (.png)
+                    </button>
+                    <button onclick="closeModal('modal-answers')" class="w-9 h-9 rounded-xl bg-[#F4F7F0] hover:bg-[#E2ECDA] text-[#2C431C] flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="answers-grid" class="p-4 sm:p-6 overflow-y-auto flex flex-col gap-4">
+                <!-- Rendered dynamically by renderAnswerKeyModal() -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: GitHub Pages Setup Guide -->
+    <div id="modal-github" class="hidden fixed inset-0 z-50 bg-[#1E2F12]/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] shadow-2xl border border-[#C9DBB4] flex flex-col overflow-hidden">
+            <div class="px-6 py-4 bg-[#2C431C] text-white flex items-center justify-between">
+                <h3 class="text-lg font-extrabold flex items-center gap-2">
+                    <i class="fa-brands fa-github text-xl"></i>
+                    <span>คู่มือการนำไฟล์ HTML และรูปภาพขึ้น GitHub Pages</span>
+                </h3>
+                <button onclick="closeModal('modal-github')" class="text-[#C6DAA9] hover:text-white cursor-pointer">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-5 text-sm text-[#2C431C]">
+                <div>
                     <h4 class="font-bold text-slate-900 text-base mb-1">1. โครงสร้างไฟล์บน GitHub (วางไว้ในหน้าหลักเดียวกันทั้งหมด)</h4>
                     <pre class="bg-slate-900 text-emerald-300 p-4 rounded-xl text-xs overflow-x-auto font-mono">my-5s-game/
 ├── index.html          (ไฟล์โค้ดเกมนี้)
