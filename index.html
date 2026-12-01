@@ -1,0 +1,2211 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>เกมจับคู่ป้าย 5ส. (5S Matching Game)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Prompt (Thai) & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- QRCode.js for generating QR codes dynamically -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <!-- PeerJS for Serverless Real-time Host-to-Mobile Sync (Works on GitHub Pages!) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    
+    <!-- Tone.js for Sound Effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        body {
+            font-family: 'Prompt', 'Inter', sans-serif;
+            background-color: #f4f7f0;
+            color: #2c431c;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 3D Card Flip Mechanics */
+        .card-scene {
+            perspective: 1200px;
+            width: 100%;
+            max-width: 380px;
+            aspect-ratio: 4 / 3;
+        }
+
+        .card-3d {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.85s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card-3d.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 1.5rem;
+            overflow: hidden;
+            box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.15), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+        }
+
+        .card-face-front {
+            transform: rotateY(180deg);
+            background: #ffffff;
+        }
+
+        /* Stylish Card Back Pattern (Forest & Olive Green Theme) */
+        .card-back-pattern {
+            background: linear-gradient(135deg, #2c431c 0%, #516e32 52%, #72934c 100%);
+            position: relative;
+        }
+
+        .card-back-pattern::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.18) 2px, transparent 2px);
+            background-size: 22px 22px;
+        }
+
+        /* Animations */
+        @keyframes pulse-soft {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.04); opacity: 0.92; }
+        }
+
+        @keyframes countdown-pop {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.15); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+
+        .animate-pulse-soft {
+            animation: pulse-soft 2.2s infinite ease-in-out;
+        }
+
+        .animate-countdown {
+            animation: countdown-pop 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* QR Container Centering */
+        #qrcode img, #qrcode canvas {
+            margin: 0 auto;
+            border-radius: 0.75rem;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f4f7f0;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #b8cca0;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #72934c;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Confetti Canvas */
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Confetti Overlay -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[90%] max-w-md pointer-events-none"></div>
+
+    <!-- ===================================================================== -->
+    <!-- 1. LANDING / ROLE SELECTION VIEW                                      -->
+    <!-- ===================================================================== -->
+    <section id="view-landing" class="flex-1 flex items-center justify-center p-4 bg-gradient-to-b from-[#72934C] via-[#658441] to-[#4A652D]">
+        <div class="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border-t-8 border-[#F7941D] p-6 sm:p-10 text-center">
+            <!-- Badge -->
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#EDF3E6] text-[#3B5423] font-semibold text-sm mb-6 border border-[#C9DBB4]">
+                <i class="fa-solid fa-layer-group text-[#72934C]"></i>
+                <span>กิจกรรมส่งเสริมกิจกรรม 5ส. ในองค์กร</span>
+            </div>
+
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-[#2C431C] tracking-tight mb-3">
+                เกมจับคู่ป้าย <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#516E32] to-[#72934C]">5ส.</span>
+            </h1>
+            <p class="text-[#4B5E3C] text-base sm:text-lg mb-8 max-w-lg mx-auto">
+                สแกน QR Code เพื่อรับป้าย 5ส. บนมือถือ เมื่อผู้ควบคุมเกมกดเริ่ม ป้ายจะเปิดออก ให้พนักงานตามหาคู่ที่ถูกต้องให้ทันเวลา!
+            </p>
+
+            <!-- 5S Color Dots Preview -->
+            <div class="flex flex-wrap justify-center gap-2 mb-8">
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-[#0B4F8A] text-white shadow-sm">1. สะสาง</span>
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-[#0B7A3B] text-white shadow-sm">2. สะดวก</span>
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-[#E88900] text-white shadow-sm">3. สะอาด</span>
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-[#632CA6] text-white shadow-sm">4. สุขลักษณะ</span>
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-[#D6336C] text-white shadow-sm">5. สร้างนิสัย</span>
+            </div>
+
+            <!-- Role Selection Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button onclick="enterHostMode()" class="group relative flex flex-col items-center p-6 rounded-2xl bg-gradient-to-br from-[#72934C] to-[#4A652D] text-white shadow-lg shadow-[#2C431C]/25 hover:shadow-xl hover:-translate-y-0.5 transition-all cursor-pointer">
+                    <div class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center text-2xl mb-3 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-tv"></i>
+                    </div>
+                    <h2 class="text-xl font-bold mb-1">ผู้ควบคุมเกม (Host)</h2>
+                    <p class="text-[#E6F0DA] text-sm">เปิดจอใหญ่ แสดง QR Code และกดเริ่มเกม</p>
+                </button>
+
+                <button onclick="enterPlayerMode()" class="group relative flex flex-col items-center p-6 rounded-2xl bg-white border-2 border-[#C9DBB4] text-[#2C431C] hover:border-[#F7941D] hover:bg-[#FFF9F0] hover:-translate-y-0.5 transition-all cursor-pointer">
+                    <div class="w-14 h-14 rounded-2xl bg-[#FEF3E2] text-[#F7941D] flex items-center justify-center text-2xl mb-3 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                    </div>
+                    <h2 class="text-xl font-bold mb-1">ผู้เข้าเล่น (Player)</h2>
+                    <p class="text-[#5A6D4A] text-sm">กรอกรหัสห้องเพื่อรับป้าย 5ส. บนมือถือ</p>
+                </button>
+            </div>
+
+            <!-- GitHub Setup Guide Trigger -->
+            <div class="mt-8 pt-6 border-t border-[#E6EEDB] flex flex-wrap items-center justify-center gap-4 text-sm">
+                <button onclick="openModal('modal-github')" class="inline-flex items-center gap-2 text-[#4B5E3C] hover:text-[#F7941D] font-medium transition-colors cursor-pointer">
+                    <i class="fa-brands fa-github text-lg"></i>
+                    <span>คู่มือการนำไฟล์ HTML และรูปภาพขึ้น GitHub</span>
+                </button>
+                <span class="text-[#C9DBB4] hidden sm:inline">|</span>
+                <button onclick="openModal('modal-answers')" class="inline-flex items-center gap-2 text-[#4B5E3C] hover:text-[#F7941D] font-medium transition-colors cursor-pointer">
+                    <i class="fa-solid fa-images"></i>
+                    <span>ดูตัวอย่างป้ายจับคู่ทั้ง 5 คู่</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 2. HOST CONTROLLER VIEW (BIG SCREEN / PROJECTOR)                      -->
+    <!-- ===================================================================== -->
+    <section id="view-host" class="hidden flex-1 flex flex-col min-h-screen bg-[#EDF3E6]">
+        <!-- Top Navigation Bar -->
+        <header class="bg-white border-b-4 border-[#72934C] px-4 sm:px-6 py-3 sticky top-0 z-30 shadow-sm">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <button onclick="confirmBackToLanding()" class="p-2 rounded-xl text-[#4B5E3C] hover:bg-[#EDF3E6] hover:text-[#2C431C] transition-colors cursor-pointer" title="กลับหน้าหลัก">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-extrabold text-[#2C431C] leading-tight flex items-center gap-2">
+                            <span>แผงควบคุมเกมจับคู่ 5ส.</span>
+                            <span id="host-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FEF3E2] text-[#B86308]">
+                                <span class="w-2 h-2 rounded-full bg-[#F7941D] animate-pulse"></span>
+                                กำลังสร้างห้อง...
+                            </span>
+                        </h1>
+                        <p class="text-xs text-[#5A6D4A]">รหัสห้อง: <strong id="header-room-code" class="text-[#516E32] text-sm tracking-wider">----</strong></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button id="btn-sound-toggle" onclick="toggleSound()" class="px-3 py-2 rounded-xl bg-[#F4F7F0] hover:bg-[#E4EED9] text-[#2C431C] text-sm font-medium transition-colors cursor-pointer" title="เปิด/ปิดเสียง">
+                        <i class="fa-solid fa-volume-high mr-1 text-[#72934C]"></i> <span class="hidden sm:inline">เสียง: เปิด</span>
+                    </button>
+                    <button onclick="openModal('modal-answers')" class="px-3 py-2 rounded-xl bg-[#EDF3E6] hover:bg-[#DCE9CE] text-[#2C431C] text-sm font-semibold transition-colors cursor-pointer">
+                        <i class="fa-solid fa-book-open mr-1 text-[#516E32]"></i> เฉลย 5ส.
+                    </button>
+                    <button onclick="openModal('modal-github')" class="px-3 py-2 rounded-xl bg-[#2C431C] hover:bg-[#1E2F12] text-white text-sm font-semibold transition-colors cursor-pointer">
+                        <i class="fa-brands fa-github mr-1"></i> วิธีอัปขึ้น GitHub
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Host Main Dashboard -->
+        <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Column: QR Code & Controls (5 cols on lg) -->
+            <div class="lg:col-span-5 flex flex-col gap-5">
+                
+                <!-- Game Timer & Big Control Card -->
+                <div class="bg-white rounded-3xl shadow-md border border-[#D4E2C4] p-6 text-center">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-[#6E825E]">สถานะเกม</span>
+                        <span id="host-phase-label" class="px-3 py-1 rounded-full text-xs font-bold bg-[#EDF3E6] text-[#3B5423]">รอผู้เล่นสแกน QR</span>
+                    </div>
+
+                    <!-- Big Timer Display -->
+                    <div class="my-4 py-4 px-6 rounded-2xl bg-[#2C431C] text-white shadow-inner relative overflow-hidden">
+                        <div class="text-xs text-[#C6DAA9] font-medium mb-1">เวลานับถอยหลัง</div>
+                        <div id="host-timer-display" class="text-6xl sm:text-7xl font-black tracking-tight tabular-nums text-white">01:00</div>
+                        <div class="w-full h-2 bg-[#1D2D12] rounded-full mt-4 overflow-hidden">
+                            <div id="host-timer-bar" class="h-full bg-gradient-to-r from-[#F7941D] to-[#A3C27A] transition-all duration-1000 w-full"></div>
+                        </div>
+                    </div>
+
+                    <!-- Timer Duration Selector (Only active in lobby) -->
+                    <div id="host-time-selector" class="flex items-center justify-center gap-2 mb-5 flex-wrap">
+                        <span class="text-xs font-semibold text-[#5A6D4A] mr-1">ตั้งเวลา:</span>
+                        <button onclick="setGameDuration(30)" class="dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-[#D4E2C4] bg-[#F4F7F0] text-[#2C431C] hover:bg-[#EDF3E6] hover:border-[#72934C] cursor-pointer" data-sec="30">30 วิ</button>
+                        <button onclick="setGameDuration(60)" class="dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border-2 border-[#72934C] bg-[#EDF3E6] text-[#2C431C] cursor-pointer" data-sec="60">60 วิ</button>
+                        <button onclick="setGameDuration(90)" class="dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-[#D4E2C4] bg-[#F4F7F0] text-[#2C431C] hover:bg-[#EDF3E6] hover:border-[#72934C] cursor-pointer" data-sec="90">90 วิ</button>
+                        <button onclick="setGameDuration(120)" class="dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-[#D4E2C4] bg-[#F4F7F0] text-[#2C431C] hover:bg-[#EDF3E6] hover:border-[#72934C] cursor-pointer" data-sec="120">2 นาที</button>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <button id="btn-start-game" onclick="hostStartGame()" class="flex-1 py-4 px-6 rounded-2xl bg-gradient-to-r from-[#F7941D] to-[#E57D0B] hover:from-[#E58310] hover:to-[#CF6E06] text-white font-extrabold text-lg shadow-lg shadow-[#F7941D]/30 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-play"></i>
+                            <span>เริ่มเกม (เปิดป้าย!)</span>
+                        </button>
+                        <button id="btn-reset-game" onclick="hostResetGame()" class="py-4 px-5 rounded-2xl bg-[#E4EED9] hover:bg-[#D3E3C2] text-[#2C431C] font-bold text-base active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-rotate-right"></i>
+                            <span>รอบใหม่</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- QR Code Card -->
+                <div class="bg-white rounded-3xl shadow-md border border-[#D4E2C4] p-6 text-center">
+                    <h2 class="text-lg font-bold text-[#2C431C] mb-1">
+                        <i class="fa-solid fa-qrcode text-[#72934C] mr-1.5"></i>สแกน QR Code เพื่อเข้าร่วมเกม
+                    </h2>
+                    <p class="text-xs text-[#5A6D4A] mb-4">ผู้เล่นใช้กล้องมือถือสแกนเพื่อเข้าสู่ระบบและรอรับป้าย 5ส.</p>
+                    
+                    <div class="inline-block p-4 bg-white rounded-2xl border-2 border-dashed border-[#95B073] shadow-sm mb-4">
+                        <div id="qrcode" class="w-48 h-48 flex items-center justify-center">
+                            <i class="fa-solid fa-spinner fa-spin text-3xl text-[#72934C]"></i>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-center gap-2 mb-3">
+                        <span class="text-sm text-[#5A6D4A]">รหัสห้อง:</span>
+                        <span id="qr-room-code" class="text-2xl font-black tracking-widest text-[#2C431C] bg-[#EDF3E6] px-4 py-1 rounded-xl border border-[#C5D8B0]">----</span>
+                    </div>
+
+                    <div class="flex flex-wrap justify-center gap-2">
+                        <button onclick="copyJoinLink()" class="px-4 py-2 rounded-xl bg-[#F4F7F0] hover:bg-[#E4EED9] text-[#2C431C] text-xs font-semibold transition-colors cursor-pointer">
+                            <i class="fa-regular fa-copy mr-1 text-[#72934C]"></i> คัดลอกลิงก์เข้าเล่น
+                        </button>
+                        <button onclick="openSimulatorModal()" class="px-4 py-2 rounded-xl bg-[#FEF3E2] hover:bg-[#FDE5C2] text-[#B86308] border border-[#F7C582] text-xs font-semibold transition-colors cursor-pointer">
+                            <i class="fa-solid fa-mobile-screen mr-1"></i> ทดลองจำลองมือถือผู้เล่น
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Live Players & Match Leaderboard (7 cols on lg) -->
+            <div class="lg:col-span-7 flex flex-col gap-5">
+                
+                <!-- Stats Row -->
+                <div class="grid grid-cols-3 gap-3 sm:gap-4">
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4] flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-xl bg-[#EDF3E6] text-[#516E32] flex items-center justify-center text-xl shrink-0">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs text-[#5A6D4A] font-medium">ผู้เข้าเล่น</div>
+                            <div id="stat-total-players" class="text-2xl font-extrabold text-[#2C431C]">0</div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4] flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-xl bg-[#FEF3E2] text-[#F7941D] flex items-center justify-center text-xl shrink-0">
+                            <i class="fa-solid fa-handshake"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs text-[#5A6D4A] font-medium">จับคู่สำเร็จ</div>
+                            <div id="stat-matched-pairs" class="text-2xl font-extrabold text-[#E07E0E]">0 คู่</div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D4E2C4] flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-xl bg-[#E4EED9] text-[#2C431C] flex items-center justify-center text-xl shrink-0">
+                            <i class="fa-solid fa-clone"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs text-[#5A6D4A] font-medium">จำนวนคู่ทั้งหมด</div>
+                            <div id="stat-possible-pairs" class="text-2xl font-extrabold text-[#516E32]">0 คู่</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Odd Player Warning Banner -->
+                <div id="odd-player-warning" class="hidden bg-[#FEF3E2] border border-[#F7C582] text-[#8F4B05] px-4 py-3 rounded-2xl text-sm flex items-center gap-3">
+                    <i class="fa-solid fa-triangle-exclamation text-[#F7941D] text-lg"></i>
+                    <span>ขณะนี้จำนวนผู้เล่นเป็น <strong>เลขคี่</strong> แนะนำให้มีผู้เล่นเป็นเลขคู่เพื่อให้ทุกคนมีคู่จับครบพอดีครับ</span>
+                </div>
+
+                <!-- Matched Pairs Live Feed -->
+                <div id="host-matches-section" class="bg-white rounded-3xl shadow-md border border-[#D4E2C4] p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-bold text-[#2C431C] flex items-center gap-2">
+                            <i class="fa-solid fa-trophy text-[#F7941D]"></i>
+                            <span>อันดับผู้จับคู่สำเร็จ (Live Leaderboard)</span>
+                        </h3>
+                        <span class="text-xs text-[#6E825E]">อัปเดตอัตโนมัติ</span>
+                    </div>
+                    <div id="host-leaderboard-list" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+                        <div class="text-center py-6 text-[#6E825E] text-sm">
+                            ยังไม่มีผู้จับคู่สำเร็จ — เมื่อผู้เล่นหาคู่เจอและกรอกรหัสคู่ จะแสดงผลที่นี่ทันที
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Connected Players Grid -->
+                <div class="bg-white rounded-3xl shadow-md border border-[#D4E2C4] p-5 flex-1 flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h3 class="font-bold text-[#2C431C] flex items-center gap-2">
+                            <i class="fa-solid fa-user-check text-[#72934C]"></i>
+                            <span>รายชื่อผู้เข้าเล่นในห้อง</span>
+                        </h3>
+                        <div class="flex items-center gap-2">
+                            <button onclick="addSimulatedPair()" class="px-3 py-1.5 rounded-xl bg-[#EDF3E6] hover:bg-[#DCE9CE] text-[#2C431C] text-xs font-semibold transition-colors cursor-pointer">
+                                <i class="fa-solid fa-robot mr-1 text-[#72934C]"></i> + เพิ่มผู้เล่นจำลอง (2 คน)
+                            </button>
+                            <button onclick="clearSimulatedPlayers()" class="px-2.5 py-1.5 rounded-xl bg-[#F4F7F0] hover:bg-[#E4EED9] text-[#5A6D4A] text-xs font-medium transition-colors cursor-pointer" title="ล้างผู้เล่นจำลอง">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="host-players-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto max-h-80 pr-1">
+                        <!-- Empty State -->
+                        <div class="col-span-full text-center py-10 text-[#6E825E]">
+                            <i class="fa-solid fa-mobile-screen-button text-4xl mb-3 opacity-30 block"></i>
+                            <p class="text-sm font-medium">รอพนักงานสแกน QR Code เข้าสู่ห้องเกม...</p>
+                            <p class="text-xs mt-1">หรือกดปุ่ม "+ เพิ่มผู้เล่นจำลอง" เพื่อทดลองระบบได้เลย</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 3. PLAYER MOBILE VIEW                                                 -->
+    <!-- ===================================================================== -->
+    <section id="view-player" class="hidden flex-1 flex flex-col min-h-screen bg-gradient-to-b from-[#72934C] via-[#5A7838] to-[#2C431C] text-white">
+        
+        <!-- Player Header -->
+        <header class="px-4 py-3 flex items-center justify-between border-b border-white/15 bg-[#2C431C]/90 backdrop-blur-md sticky top-0 z-30">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-[#F7941D] text-white flex items-center justify-center font-black text-sm shadow">5ส</div>
+                <div>
+                    <div class="text-sm font-bold leading-tight">เกมจับคู่ป้าย 5ส.</div>
+                    <div id="player-connection-status" class="text-[11px] text-[#C6DAA9] flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#C6DAA9]"></span>
+                        <span>ยังไม่เชื่อมต่อ</span>
+                    </div>
+                </div>
+            </div>
+            <div id="player-header-badge" class="hidden items-center gap-2">
+                <span class="text-xs text-[#D5E6BE]">รหัสของคุณ:</span>
+                <span id="player-my-code" class="px-2.5 py-1 rounded-lg bg-[#F7941D] text-white font-black text-sm tracking-wider shadow">---</span>
+            </div>
+        </header>
+
+        <!-- SUB-VIEW 3A: JOIN FORM -->
+        <div id="player-screen-join" class="flex-1 flex items-center justify-center p-5">
+            <div class="w-full max-w-sm bg-white text-[#2C431C] rounded-3xl p-6 shadow-2xl border-t-4 border-[#F7941D]">
+                <div class="text-center mb-6">
+                    <div class="w-16 h-16 rounded-2xl bg-[#EDF3E6] text-[#516E32] flex items-center justify-center text-3xl mx-auto mb-3">
+                        <i class="fa-solid fa-id-badge"></i>
+                    </div>
+                    <h2 class="text-2xl font-extrabold text-[#2C431C]">ลงทะเบียนเข้าเล่น</h2>
+                    <p class="text-sm text-[#5A6D4A] mt-1">กรอกชื่อของคุณเพื่อรับป้าย 5ส.</p>
+                </div>
+
+                <form onsubmit="handlePlayerJoin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-[#4B5E3C] mb-1.5">รหัสห้อง (4 หลัก)</label>
+                        <input id="input-room-code" type="text" maxlength="6" required placeholder="เช่น 4829"
+                            class="w-full px-4 py-3 rounded-xl border-2 border-[#D4E2C4] focus:border-[#72934C] focus:outline-none text-center text-xl font-black tracking-widest uppercase bg-[#F4F7F0] text-[#2C431C]">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-[#4B5E3C] mb-1.5">ชื่อเล่น / แผนก</label>
+                        <input id="input-player-name" type="text" maxlength="20" required placeholder="เช่น สมชาย (บัญชี)"
+                            class="w-full px-4 py-3 rounded-xl border-2 border-[#D4E2C4] focus:border-[#72934C] focus:outline-none text-base font-medium bg-[#F4F7F0] text-[#2C431C]">
+                    </div>
+
+                    <button id="btn-join-submit" type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#F7941D] to-[#E57D0B] hover:from-[#E58310] hover:to-[#CF6E06] text-white font-bold text-base shadow-lg shadow-[#F7941D]/30 active:scale-95 transition-all cursor-pointer">
+                        <i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม
+                    </button>
+                </form>
+
+                <button onclick="showView('view-landing')" class="w-full mt-3 py-2 text-xs text-[#6E825E] hover:text-[#2C431C] font-medium cursor-pointer">
+                    กลับไปหน้าเลือกบทบาท
+                </button>
+            </div>
+        </div>
+
+        <!-- SUB-VIEW 3B: GAMEPLAY (CARD BACK -> COUNTDOWN -> CARD FRONT) -->
+        <div id="player-screen-game" class="hidden flex-1 flex flex-col items-center justify-between p-4 max-w-md w-full mx-auto relative">
+            
+            <!-- Top Status / Timer Bar -->
+            <div class="w-full mb-3">
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                    <span id="player-greeting" class="font-semibold text-[#E6F0DA] truncate max-w-[60%]">สวัสดี...</span>
+                    <span id="player-timer-text" class="font-black text-base tabular-nums text-[#FDE047] hidden">
+                        <i class="fa-regular fa-clock mr-1"></i><span>01:00</span>
+                    </span>
+                </div>
+                <div id="player-timer-bar-wrap" class="w-full h-2 bg-black/20 rounded-full overflow-hidden hidden">
+                    <div id="player-timer-bar" class="h-full bg-gradient-to-r from-[#F7941D] to-[#D9F0B8] transition-all duration-1000 w-full"></div>
+                </div>
+            </div>
+
+            <!-- 3D FLIPPABLE CARD CENTERPIECE -->
+            <div class="flex-1 flex flex-col items-center justify-center w-full my-2">
+                
+                <!-- Status Pill above Card -->
+                <div id="player-status-pill" class="mb-4 px-4 py-1.5 rounded-full bg-[#2C431C]/60 border border-white/20 text-sm font-semibold text-[#E6F0DA] flex items-center gap-2">
+                    <i class="fa-solid fa-hourglass-half animate-spin"></i>
+                    <span>รอผู้ควบคุมเกมกดเริ่ม...</span>
+                </div>
+
+                <!-- 3D Card Container -->
+                <div class="card-scene">
+                    <div id="player-card-3d" class="card-3d">
+                        
+                        <!-- CARD BACK (Shown when player scans QR & waits) -->
+                        <div class="card-face card-back-pattern flex flex-col items-center justify-center p-6 text-center border-4 border-white/30">
+                            <div class="relative z-10 flex flex-col items-center">
+                                <div class="w-20 h-20 rounded-full bg-white/15 backdrop-blur-sm border-2 border-[#F7941D]/80 flex items-center justify-center mb-3 animate-pulse-soft shadow-lg">
+                                    <span class="text-3xl font-black text-white tracking-tight">5ส.</span>
+                                </div>
+                                <h3 class="text-xl font-extrabold text-white tracking-wide drop-shadow">ป้ายกิจกรรม 5ส.</h3>
+                                <p class="text-xs text-[#E6F0DA] mt-1 max-w-[200px]">เตรียมตัวให้พร้อม! ป้ายจะพลิกเปิดเมื่อผู้ควบคุมเกมกดเริ่ม</p>
+                                <div class="mt-4 flex gap-1.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-white/60"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-white/60"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-white/60"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-white/60"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-white/60"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- CARD FRONT (Revealed when game starts) -->
+                        <div id="player-card-front" class="card-face card-face-front flex flex-col items-center justify-center p-2 border-4 border-white">
+                            <!-- Dynamically populated with user's image (or crisp SVG fallback) -->
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Match Verified Banner (Shown after successful match) -->
+                <div id="player-matched-banner" class="hidden mt-4 w-full bg-emerald-500/20 border-2 border-emerald-400 rounded-2xl p-4 text-center">
+                    <div class="text-emerald-300 font-extrabold text-lg flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-circle-check text-2xl"></i>
+                        <span>จับคู่ถูกต้อง! ยินดีด้วย 🎉</span>
+                    </div>
+                    <p id="player-matched-detail" class="text-sm text-emerald-100 mt-1"></p>
+                </div>
+
+                <!-- Time Up Banner -->
+                <div id="player-timeup-banner" class="hidden mt-4 w-full bg-rose-500/20 border-2 border-rose-400 rounded-2xl p-4 text-center">
+                    <div class="text-rose-300 font-extrabold text-lg">
+                        <i class="fa-solid fa-bell mr-1"></i> หมดเวลาการแข่งขัน!
+                    </div>
+                    <p class="text-xs text-rose-100 mt-1">รอผู้ควบคุมเกมเริ่มรอบถัดไปได้เลยครับ</p>
+                </div>
+            </div>
+
+            <!-- Bottom Action Area: Verify Partner Code -->
+            <div id="player-match-controls" class="hidden w-full bg-[#2C431C]/75 backdrop-blur-md border border-white/20 rounded-2xl p-3.5 mt-2">
+                <div class="text-xs text-[#E6F0DA] mb-2 flex items-center justify-between">
+                    <span><i class="fa-solid fa-magnifying-glass mr-1 text-[#F7941D]"></i>เจอคู่ของคุณแล้ว? กรอกรหัส 3 หลักของคู่:</span>
+                </div>
+                <form onsubmit="handleVerifyMatch(event)" class="flex gap-2">
+                    <input id="input-partner-code" type="tel" maxlength="3" pattern="[0-9]{3}" required placeholder="รหัสคู่ (3 หลัก)"
+                        class="flex-1 px-3 py-2.5 rounded-xl bg-[#1E2F12]/90 border border-white/25 text-white text-center font-black tracking-widest text-lg focus:border-[#F7941D] focus:outline-none">
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#F7941D] hover:bg-[#E58310] text-white font-extrabold text-sm shadow active:scale-95 transition-all cursor-pointer shrink-0">
+                        ยืนยันคู่
+                    </button>
+                </form>
+            </div>
+
+        </div>
+
+        <!-- 3-2-1 COUNTDOWN FULLSCREEN OVERLAY -->
+        <div id="countdown-overlay" class="hidden fixed inset-0 z-50 bg-[#2C431C]/95 backdrop-blur-sm flex flex-col items-center justify-center text-white">
+            <div class="text-lg font-semibold text-[#D5E6BE] mb-2 tracking-wider">เตรียมเปิดป้าย 5ส. ใน...</div>
+            <div id="countdown-number" class="text-9xl font-black text-[#F7941D] drop-shadow-2xl">3</div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODALS (ANSWER KEY, GITHUB GUIDE, MOBILE SIMULATOR)                   -->
+    <!-- ===================================================================== -->
+
+    <!-- Modal 1: 5S Answer Key (Preview all 5 pairs) -->
+    <div id="modal-answers" class="hidden fixed inset-0 z-50 bg-[#1E2F12]/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#E4EED9] flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-lg font-extrabold text-[#2C431C]">
+                        <i class="fa-solid fa-check-double text-[#72934C] mr-2"></i>เฉลยคู่ป้าย 5ส. &amp; ดาวน์โหลดรูปคมชัด (HD)
+                    </h3>
+                    <p class="text-xs text-[#5A6D4A]">ป้ายเวอร์ชันคมชัด 1000×625 px คงรูปแบบเหมือนต้นฉบับ สามารถกดโหลดเป็น .png เพื่ออัปขึ้น GitHub ได้ทันที</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="downloadAllCardsPNG()" class="px-3.5 py-2 rounded-xl bg-[#F7941D] hover:bg-[#E07E0E] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer flex items-center gap-1.5">
+                        <i class="fa-solid fa-download"></i>
+                        <span>ดาวน์โหลดครบ 10 รูป (.png)</span>
+                    </button>
+                    <button onclick="closeModal('modal-answers')" class="w-9 h-9 rounded-full bg-[#EDF3E6] hover:bg-[#DCE9CE] flex items-center justify-center text-[#2C431C] cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="answers-grid" class="p-6 overflow-y-auto space-y-4 bg-[#F4F7F0]">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: GitHub Upload Guide -->
+    <div id="modal-github" class="hidden fixed inset-0 z-50 bg-[#1E2F12]/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#4A652D] flex items-center justify-between bg-[#2C431C] text-white">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                    <i class="fa-brands fa-github text-xl"></i>
+                    <span>คู่มือการอัปโหลดขึ้น GitHub Pages</span>
+                </h3>
+                <button onclick="closeModal('modal-github')" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-4 text-sm text-[#2C431C] leading-relaxed">
+                <p class="bg-[#EDF3E6] border border-[#C5D8B0] text-[#2C431C] p-3.5 rounded-xl">
+                    <strong>ระบบนี้พร้อมใช้งานบน GitHub Pages ทันที!</strong> ไม่ต้องเช่าเซิร์ฟเวอร์และไม่ต้องตั้งค่าฐานข้อมูล เพราะเชื่อมต่อระหว่างจอผู้ควบคุมกับมือถือผู้เล่นแบบเรียลไทม์ผ่าน WebRTC (PeerJS)
+                </p>
+
+                <div>
+                    <h4 class="font-bold text-slate-900 text-base mb-1">1. โครงสร้างโฟลเดอร์บน GitHub</h4>
+                    <pre class="bg-slate-900 text-emerald-300 p-4 rounded-xl text-xs overflow-x-auto font-mono">my-5s-game/
+├── index.html          (ไฟล์โค้ดเกมนี้)
+└── images/             (โฟลเดอร์เก็บรูปป้าย 5ส. ทั้ง 10 รูป)
+    ├── 1.png           (คู่ที่ 1: ป้ายข้อความ "1 สะสาง")
+    ├── 2.png           (คู่ที่ 1: รูปกล่องสิ่งของไม่จำเป็น)
+    ├── 3.png           (คู่ที่ 2: ป้ายข้อความ "2 สะดวก")
+    ├── 4.png           (คู่ที่ 2: รูปชั้นแฟ้มเอกสาร)
+    ├── 5.png           (คู่ที่ 3: ป้ายข้อความ "3 สะอาด")
+    ├── 6.png           (คู่ที่ 3: รูปสเปรย์และผ้าเช็ด)
+    ├── 7.png           (คู่ที่ 4: ป้ายข้อความ "4 สุขลักษณะ")
+    ├── 8.png           (คู่ที่ 4: รูปโต๊ะคอมพิวเตอร์เรียบร้อย)
+    ├── 9.png           (คู่ที่ 5: ป้ายข้อความ "5 สร้างนิสัย")
+    └── 10.png          (คู่ที่ 5: รูปเช็คลิสต์ นาฬิกา และคน)</pre>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-slate-900 text-base mb-1">2. ขั้นตอนการเปิดใช้งาน GitHub Pages</h4>
+                    <ol class="list-decimal list-inside space-y-1.5 ml-1">
+                        <li>สร้าง Repository ใหม่บน GitHub (ตั้งเป็น <strong>Public</strong>)</li>
+                        <li>อัปโหลดไฟล์ <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">index.html</code> และโฟลเดอร์ <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">images/</code> ที่ใส่รูปทั้ง 10 รูปลงไป</li>
+                        <li>ไปที่แท็บ <strong>Settings</strong> &rarr; เมนู <strong>Pages</strong></li>
+                        <li>ในหัวข้อ Branch ให้เลือก <strong>main</strong> (และโฟลเดอร์ <code class="bg-slate-100 px-1 rounded">/ (root)</code>) แล้วกด <strong>Save</strong></li>
+                        <li>รอประมาณ 1-2 นาที จะได้ลิงก์เว็บไซต์ เช่น <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs">https://username.github.io/my-5s-game/</code></li>
+                    </ol>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 text-amber-900 p-3.5 rounded-xl text-xs">
+                    <strong>หมายเหตุเรื่องนามสกุลไฟล์ภาพ:</strong> โค้ดตั้งค่าเริ่มต้นเป็น <code class="font-mono font-bold">.png</code> หากรูปของคุณเป็น <code class="font-mono font-bold">.jpg</code> สามารถแก้ตัวแปร <code class="font-mono font-bold">IMAGE_EXT = '.png'</code> ที่ด้านบนของส่วน JavaScript ได้เลยครับ (หากยังไม่ใส่รูป ระบบจะแสดงภาพกราฟิก 5ส. สำรองให้อัตโนมัติ)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Built-in Mobile Simulator (For testing on 1 device) -->
+    <div id="modal-simulator" class="hidden fixed inset-0 z-50 bg-[#1E2F12]/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#2C431C] text-white rounded-[2.5rem] border-8 border-[#516E32] w-full max-w-[360px] shadow-2xl overflow-hidden flex flex-col">
+            <div class="px-5 py-3 bg-[#223515] flex items-center justify-between border-b border-[#4A652D]">
+                <div class="flex items-center gap-2 text-xs font-bold text-[#F7941D]">
+                    <i class="fa-solid fa-mobile-screen"></i>
+                    <span>จำลองหน้าจอมือถือผู้เล่น</span>
+                </div>
+                <button onclick="closeModal('modal-simulator')" class="text-[#C6DAA9] hover:text-white cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-5 text-center flex flex-col items-center">
+                <p class="text-xs text-[#D5E6BE] mb-3">ตัวอย่างสิ่งที่ผู้เล่นจะเห็นบนมือถือเมื่อสแกน QR Code</p>
+                
+                <!-- Mini 3D Card -->
+                <div class="card-scene mb-4" style="max-width: 280px;">
+                    <div id="sim-card-3d" class="card-3d">
+                        <div class="card-face card-back-pattern flex flex-col items-center justify-center p-4 border-4 border-white/25">
+                            <div class="w-14 h-14 rounded-full bg-white/15 border border-[#F7941D]/70 flex items-center justify-center font-black text-xl mb-2">5ส.</div>
+                            <div class="text-sm font-bold">ด้านหลังป้าย</div>
+                            <div class="text-[11px] text-[#E6F0DA] mt-0.5">รอผู้ควบคุมกดเริ่ม...</div>
+                        </div>
+                        <div id="sim-card-front" class="card-face card-face-front flex items-center justify-center p-2 border-4 border-white">
+                            <!-- Filled dynamically -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 w-full">
+                    <button onclick="toggleSimFlip()" class="flex-1 py-2.5 rounded-xl bg-[#F7941D] hover:bg-[#E07E0E] text-white font-bold text-xs cursor-pointer">
+                        <i class="fa-solid fa-repeat mr-1"></i> ทดลองพลิกป้าย
+                    </button>
+                    <button onclick="nextSimCard()" class="flex-1 py-2.5 rounded-xl bg-[#516E32] hover:bg-[#61833D] text-white font-bold text-xs cursor-pointer">
+                        <i class="fa-solid fa-shuffle mr-1"></i> สุ่มป้ายอื่น
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+    <!-- ===================================================================== -->
+    <script>
+        /* ===================================================================
+           1. CONFIGURATION & 5S CARD DATASET
+           =================================================================== */
+        const IMAGE_EXT = '.png'; // เปลี่ยนเป็น '.jpg' ได้หากรูปภาพของคุณเป็นไฟล์ JPG
+
+        const PAIR_NAMES = {
+            1: '1. สะสาง (Seiri)',
+            2: '2. สะดวก (Seiton)',
+            3: '3. สะอาด (Seiso)',
+            4: '4. สุขลักษณะ (Seiketsu)',
+            5: '5. สร้างนิสัย (Shitsuke)'
+        };
+
+        const CARDS_5S = [
+            {
+                id: '1A', pairId: 1, side: 'A', img: `images/1${IMAGE_EXT}`,
+                num: '1', title: 'สะสาง', subtitle: '(SEIRI)',
+                desc: 'แยกของที่จำเป็น ออกจากของที่ไม่จำเป็น ทิ้งหรือจัดเก็บของที่ไม่ใช้',
+                color: '#004785', bgLight: '#F6FAFE'
+            },
+            {
+                id: '1B', pairId: 1, side: 'B', img: `images/2${IMAGE_EXT}`,
+                label: 'กล่องสิ่งของไม่จำเป็น (สะสาง)', svgType: 'box',
+                color: '#004785', bgLight: '#F6FAFE'
+            },
+            {
+                id: '2A', pairId: 2, side: 'A', img: `images/3${IMAGE_EXT}`,
+                num: '2', title: 'สะดวก', subtitle: '(SEITON)',
+                desc: 'จัดวางของให้เป็นระเบียบ ง่ายต่อการหยิบใช้ ติดป้ายชื่อ ตำแหน่งชัดเจน',
+                color: '#007A33', bgLight: '#F5FBF6'
+            },
+            {
+                id: '2B', pairId: 2, side: 'B', img: `images/4${IMAGE_EXT}`,
+                label: 'ชั้นวางแฟ้มเอกสารเป็นระเบียบ (สะดวก)', svgType: 'binders',
+                color: '#007A33', bgLight: '#F5FBF6'
+            },
+            {
+                id: '3A', pairId: 3, side: 'A', img: `images/5${IMAGE_EXT}`,
+                num: '3', title: 'สะอาด', subtitle: '(SEISO)',
+                desc: 'ทำความสะอาดพื้นที่ อุปกรณ์ และเครื่องใช้ อย่างสม่ำเสมอ',
+                color: '#F08C00', bgLight: '#FFFDF5'
+            },
+            {
+                id: '3B', pairId: 3, side: 'B', img: `images/6${IMAGE_EXT}`,
+                label: 'ขวดสเปรย์และผ้าเช็ดทำความสะอาด (สะอาด)', svgType: 'spray',
+                color: '#F08C00', bgLight: '#FFFDF5'
+            },
+            {
+                id: '4A', pairId: 4, side: 'A', img: `images/7${IMAGE_EXT}`,
+                num: '4', title: 'สุขลักษณะ', subtitle: '(SEIKETSU)',
+                desc: 'รักษาความสะอาด จัดระเบียบอย่างต่อเนื่อง ถูกสุขลักษณะ',
+                color: '#632CA6', bgLight: '#FBF7FD'
+            },
+            {
+                id: '4B', pairId: 4, side: 'B', img: `images/8${IMAGE_EXT}`,
+                label: 'โต๊ะทำงานคอมพิวเตอร์สะอาดเรียบร้อย (สุขลักษณะ)', svgType: 'desk',
+                color: '#632CA6', bgLight: '#FBF7FD'
+            },
+            {
+                id: '5A', pairId: 5, side: 'A', img: `images/9${IMAGE_EXT}`,
+                num: '5', title: 'สร้างนิสัย', subtitle: '(SHITSUKE)',
+                desc: 'ปฏิบัติอย่างต่อเนื่อง จนเป็นนิสัยที่ดีของทุกคน ในองค์กร',
+                color: '#D62D6C', bgLight: '#FFF7FA'
+            },
+            {
+                id: '5B', pairId: 5, side: 'B', img: `images/10${IMAGE_EXT}`,
+                label: 'เช็คลิสต์ นาฬิกา และพนักงานปฏิบัติสม่ำเสมอ (สร้างนิสัย)', svgType: 'habit',
+                color: '#D62D6C', bgLight: '#FFF7FA'
+            }
+        ];
+
+        /* ===================================================================
+           2. GLOBAL APPLICATION STATE
+           =================================================================== */
+        let peer = null;
+        let simCardIndex = 0;
+        let soundEnabled = true;
+        let synth = null;
+
+        const hostState = {
+            roomCode: '',
+            phase: 'LOBBY', // LOBBY | COUNTDOWN | PLAYING | FINISHED
+            duration: 60,
+            timeLeft: 60,
+            timerInterval: null,
+            players: [],
+            leaderboard: []
+        };
+
+        const playerState = {
+            roomCode: '',
+            name: '',
+            code: '',
+            conn: null,
+            phase: 'JOIN',
+            card: null,
+            duration: 60,
+            timeLeft: 60,
+            timerInterval: null
+        };
+
+        /* ===================================================================
+           3. AUDIO ENGINE (TONE.JS)
+           =================================================================== */
+        function initAudio() {
+            try {
+                if (typeof Tone !== 'undefined') {
+                    if (Tone.context.state !== 'running') {
+                        Tone.start();
+                    }
+                    if (!synth) {
+                        synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        synth.volume.value = -8;
+                    }
+                }
+            } catch (err) {
+                console.warn('Audio init skipped:', err);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('btn-sound-toggle');
+            if (btn) {
+                btn.innerHTML = soundEnabled
+                    ? '<i class="fa-solid fa-volume-high mr-1"></i> <span class="hidden sm:inline">เสียง: เปิด</span>'
+                    : '<i class="fa-solid fa-volume-xmark mr-1 text-rose-500"></i> <span class="hidden sm:inline">เสียง: ปิด</span>';
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!synth) return;
+                const now = Tone.now();
+                if (type === 'join') {
+                    synth.triggerAttackRelease(['C5', 'E5'], '16n', now);
+                } else if (type === 'tick') {
+                    synth.triggerAttackRelease('A4', '32n', now);
+                } else if (type === 'go') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
+                } else if (type === 'match') {
+                    synth.triggerAttackRelease('C5', '16n', now);
+                    synth.triggerAttackRelease('E5', '16n', now + 0.08);
+                    synth.triggerAttackRelease('G5', '16n', now + 0.16);
+                    synth.triggerAttackRelease('C6', '4n', now + 0.24);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease(['Eb3', 'D3'], '8n', now);
+                } else if (type === 'timeup') {
+                    synth.triggerAttackRelease('G4', '8n', now);
+                    synth.triggerAttackRelease('C4', '2n', now + 0.18);
+                }
+            } catch (err) {
+                // Ignore audio errors on restricted devices
+            }
+        }
+
+        /* ===================================================================
+           4. UI HELPERS (VIEWS, MODALS, TOASTS)
+           =================================================================== */
+        function showView(viewId) {
+            ['view-landing', 'view-host', 'view-player'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            const target = document.getElementById(viewId);
+            if (target) target.classList.remove('hidden');
+        }
+
+        function openModal(modalId) {
+            if (modalId === 'modal-answers') {
+                renderAnswerKeyModal();
+            }
+            const modal = document.getElementById(modalId);
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const styles = {
+                info: 'bg-slate-800 text-white border-slate-700',
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                warning: 'bg-amber-500 text-slate-950 border-amber-400',
+                error: 'bg-rose-600 text-white border-rose-500'
+            };
+            const icons = {
+                info: 'fa-circle-info',
+                success: 'fa-circle-check',
+                warning: 'fa-triangle-exclamation',
+                error: 'fa-circle-xmark'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border text-sm font-semibold transition-all duration-300 ${styles[type] || styles.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3400);
+        }
+
+        /* ===================================================================
+           CARD RENDERING (REAL IMAGE WITH CUSTOM 5S HD SVG FALLBACK)
+           =================================================================== */
+        const CARD_TEXT_LINES = {
+            1: ['แยกของที่จำเป็น', 'ออกจากของที่ไม่จำเป็น', 'ทิ้งหรือจัดเก็บของที่ไม่ใช้'],
+            2: ['จัดวางของให้เป็นระเบียบ', 'ง่ายต่อการหยิบใช้', 'ติดป้ายชื่อ ตำแหน่งชัดเจน'],
+            3: ['ทำความสะอาดพื้นที่', 'อุปกรณ์ และเครื่องใช้', 'อย่างสม่ำเสมอ'],
+            4: ['รักษาความสะอาด', 'จัดระเบียบอย่างต่อเนื่อง', 'ถูกสุขลักษณะ'],
+            5: ['ปฏิบัติอย่างต่อเนื่อง', 'จนเป็นนิสัยที่ดีของทุกคน', 'ในองค์กร']
+        };
+
+        /**
+         * สร้าง SVG ความละเอียดสูงสำหรับป้ายทั้ง 10 รูป โดยคงรูปแบบ สีสัน
+         * และองค์ประกอบให้เหมือนภาพต้นฉบับทั้ง 10 รูปมากที่สุด
+         */
+        function getCardSVGString(card, includeText = true) {
+            if (card.side === 'A') {
+                const lines = CARD_TEXT_LINES[card.pairId] || [card.desc];
+                const bgColors = { 1: '#F6FAFE', 2: '#F5FBF6', 3: '#FFFDF5', 4: '#FBF7FD', 5: '#FFF7FA' };
+                const circleColors = { 1: '#004785', 2: '#007A33', 3: '#F08C00', 4: '#632CA6', 5: '#D62D6C' };
+                const bg = bgColors[card.pairId] || card.bgLight;
+                const col = circleColors[card.pairId] || card.color;
+
+                return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="bg-${card.id}" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#FFFFFF"/>
+                            <stop offset="100%" stop-color="${bg}"/>
+                        </linearGradient>
+                        <filter id="sh-${card.id}" x="-10%" y="-10%" width="120%" height="120%">
+                            <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="${col}" flood-opacity="0.22"/>
+                        </filter>
+                    </defs>
+                    <rect width="800" height="500" rx="36" fill="url(#bg-${card.id})" stroke="#E2E8F0" stroke-width="4"/>
+                    <circle cx="155" cy="195" r="105" fill="${col}" filter="url(#sh-${card.id})"/>
+                    ${includeText ? `
+                        <text x="155" y="238" text-anchor="middle" font-family="Prompt, Tahoma, sans-serif" font-size="136" font-weight="800" fill="#FFFFFF">${card.num}</text>
+                        <text x="300" y="155" font-family="Prompt, Tahoma, sans-serif" font-size="78" font-weight="800" fill="${col}">${card.title}</text>
+                        <text x="300" y="218" font-family="Prompt, Inter, Tahoma, sans-serif" font-size="44" font-weight="700" fill="${col}" opacity="0.92">${card.subtitle}</text>
+                        <text x="300" y="292" font-family="Prompt, Tahoma, sans-serif" font-size="34" font-weight="500" fill="#1E293B">${lines[0] || ''}</text>
+                        <text x="300" y="344" font-family="Prompt, Tahoma, sans-serif" font-size="34" font-weight="500" fill="#1E293B">${lines[1] || ''}</text>
+                        <text x="300" y="396" font-family="Prompt, Tahoma, sans-serif" font-size="34" font-weight="500" fill="#1E293B">${lines[2] || ''}</text>
+                    ` : ''}
+                </svg>`;
+            }
+
+            // Side B: ภาพประกอบทั้ง 5 รูป วาดใหม่ให้คมชัดและคงองค์ประกอบเดิม
+            const svgs = {
+                // 2.png: กล่องสิ่งของไม่จำเป็น + ต้นไม้กระถางขาวด้านขวา
+                box: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="boxWall" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#C99A5B"/>
+                            <stop offset="100%" stop-color="#A6763E"/>
+                        </linearGradient>
+                        <linearGradient id="boxInside" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#5E3E1D"/>
+                            <stop offset="100%" stop-color="#855C30"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="800" height="500" rx="28" fill="#F8FAFC"/>
+                    <!-- Floor shadow -->
+                    <ellipse cx="340" cy="462" rx="260" ry="18" fill="#CBD5E1" opacity="0.65"/>
+                    <ellipse cx="680" cy="462" rx="72" ry="12" fill="#CBD5E1" opacity="0.65"/>
+                    <!-- Box interior -->
+                    <polygon points="95,245 555,245 585,270 75,270" fill="url(#boxInside)"/>
+                    <!-- Tilted items sticking out of the box (left to right matching original) -->
+                    <g transform="rotate(-24 140 240)">
+                        <rect x="70" y="110" width="26" height="165" rx="4" fill="#1E4E4A"/>
+                        <rect x="96" y="102" width="44" height="173" rx="4" fill="#EAB308"/>
+                    </g>
+                    <g transform="rotate(-18 195 235)">
+                        <rect x="135" y="95" width="46" height="185" rx="6" fill="#0B558A"/>
+                        <circle cx="158" cy="145" r="9" fill="#93C5FD" opacity="0.5"/>
+                    </g>
+                    <g transform="rotate(-7 255 210)">
+                        <rect x="210" y="55" width="38" height="220" rx="5" fill="#DC2626"/>
+                        <rect x="248" y="52" width="34" height="223" rx="4" fill="#1E293B"/>
+                    </g>
+                    <!-- White document folder -->
+                    <g transform="rotate(3 355 185)">
+                        <rect x="282" y="52" width="185" height="230" rx="8" fill="#E5E7EB" stroke="#9CA3AF" stroke-width="3"/>
+                        <rect x="296" y="64" width="160" height="208" rx="4" fill="#F3F4F6"/>
+                        <rect x="318" y="92" width="24" height="12" rx="2" fill="#16A34A"/>
+                        <line x1="318" y1="120" x2="425" y2="120" stroke="#94A3B8" stroke-width="6" stroke-linecap="round"/>
+                        <line x1="318" y1="142" x2="405" y2="142" stroke="#CBD5E1" stroke-width="5" stroke-linecap="round"/>
+                    </g>
+                    <!-- Blue pen -->
+                    <g transform="rotate(14 435 215)">
+                        <rect x="422" y="128" width="22" height="145" rx="8" fill="#1D4ED8"/>
+                        <polygon points="422,128 433,98 444,128" fill="#94A3B8"/>
+                    </g>
+                    <!-- Black Scissors -->
+                    <g transform="rotate(24 530 175)">
+                        <path d="M510,160 L495,280 L515,280 L525,170 Z" fill="#0284C7"/>
+                        <path d="M530,160 L542,280 L522,280 L518,170 Z" fill="#1E293B"/>
+                        <ellipse cx="496" cy="128" rx="26" ry="34" fill="none" stroke="#1E293B" stroke-width="15"/>
+                        <ellipse cx="556" cy="134" rx="24" ry="32" fill="none" stroke="#1E293B" stroke-width="15"/>
+                    </g>
+                    <!-- Cardboard Box Front -->
+                    <rect x="75" y="255" width="510" height="205" rx="8" fill="url(#boxWall)" stroke="#9A6B35" stroke-width="3"/>
+                    <rect x="75" y="255" width="510" height="14" fill="#DFB479" opacity="0.55"/>
+                    <!-- Label Plaque -->
+                    <rect x="178" y="294" width="304" height="132" rx="6" fill="#F8F6F0" stroke="#D6D3D1" stroke-width="4"/>
+                    <circle cx="192" cy="308" r="4" fill="#A8A29E"/>
+                    <circle cx="468" cy="308" r="4" fill="#A8A29E"/>
+                    <circle cx="192" cy="412" r="4" fill="#A8A29E"/>
+                    <circle cx="468" cy="412" r="4" fill="#A8A29E"/>
+                    ${includeText ? `
+                        <text x="330" y="352" text-anchor="middle" font-family="Prompt, Tahoma, sans-serif" font-size="44" font-weight="800" fill="#1E293B">สิ่งของ</text>
+                        <text x="330" y="402" text-anchor="middle" font-family="Prompt, Tahoma, sans-serif" font-size="44" font-weight="800" fill="#1E293B">ไม่จำเป็น</text>
+                    ` : ''}
+                    <!-- Potted Plant (Right) -->
+                    <g transform="translate(610, 230)">
+                        <ellipse cx="70" cy="70" rx="34" ry="52" fill="#2E7D32"/>
+                        <ellipse cx="32" cy="95" rx="26" ry="40" transform="rotate(-38 32 95)" fill="#388E3C"/>
+                        <ellipse cx="108" cy="95" rx="26" ry="40" transform="rotate(38 108 95)" fill="#388E3C"/>
+                        <ellipse cx="46" cy="118" rx="24" ry="30" transform="rotate(-55 46 118)" fill="#4CAF50"/>
+                        <ellipse cx="94" cy="118" rx="24" ry="30" transform="rotate(55 94 118)" fill="#4CAF50"/>
+                        <polygon points="24,136 116,136 104,226 36,226" fill="#E7E5E4" stroke="#D6D3D1" stroke-width="3"/>
+                        <rect x="18" y="128" width="104" height="16" rx="4" fill="#F5F5F4" stroke="#D6D3D1" stroke-width="2"/>
+                    </g>
+                </svg>`,
+
+                // 4.png: ชั้นวางแฟ้มเอกสาร 6 เล่ม + กระถางต้นไม้ด้านซ้าย
+                binders: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="shelfWood" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#E7B773"/>
+                            <stop offset="100%" stop-color="#C68E45"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="800" height="500" rx="28" fill="#FAFAFA"/>
+                    <!-- Shelf shadow -->
+                    <rect x="48" y="458" width="704" height="16" rx="8" fill="#CBD5E1" opacity="0.6"/>
+                    <!-- Wooden Shelf -->
+                    <polygon points="40,408 760,408 774,424 26,424" fill="#F0C98E"/>
+                    <rect x="26" y="424" width="748" height="36" rx="4" fill="url(#shelfWood)"/>
+                    <!-- Plant Pot (Left) -->
+                    <g transform="translate(54, 150)">
+                        <ellipse cx="66" cy="82" rx="26" ry="62" fill="#2E7D32"/>
+                        <ellipse cx="36" cy="104" rx="22" ry="52" transform="rotate(-32 36 104)" fill="#43A047"/>
+                        <ellipse cx="96" cy="104" rx="22" ry="52" transform="rotate(32 96 104)" fill="#388E3C"/>
+                        <ellipse cx="24" cy="134" rx="18" ry="38" transform="rotate(-55 24 134)" fill="#66BB6A"/>
+                        <ellipse cx="108" cy="134" rx="18" ry="38" transform="rotate(55 108 134)" fill="#4CAF50"/>
+                        <polygon points="16,162 116,162 102,266 30,266" fill="#C9A26B"/>
+                        <rect x="10" y="152" width="112" height="22" rx="4" fill="#D8B37E"/>
+                    </g>
+                    <!-- 6 Neat Binders (Left to Right matching original colors) -->
+                    <!-- Binder 1: Blue angled side -->
+                    <polygon points="172,56 232,46 232,418 172,418" fill="#1E4E79"/>
+                    <rect x="232" y="46" width="44" height="372" fill="#2563EB"/>
+                    <rect x="246" y="90" width="16" height="110" rx="3" fill="#93C5FD" opacity="0.5"/>
+                    <circle cx="254" cy="330" r="8" fill="#0F172A"/>
+                    <!-- Binder 2: Teal -->
+                    <rect x="280" y="46" width="84" height="372" rx="4" fill="#2D6A62"/>
+                    <!-- Binder 3: Dark Charcoal -->
+                    <rect x="368" y="46" width="84" height="372" rx="4" fill="#262926"/>
+                    <!-- Binder 4: Dark Charcoal -->
+                    <rect x="456" y="46" width="84" height="372" rx="4" fill="#222623"/>
+                    <!-- Binder 5: Deep Blue -->
+                    <rect x="544" y="46" width="84" height="372" rx="4" fill="#0B4F82"/>
+                    <!-- Binder 6: Teal -->
+                    <rect x="632" y="46" width="84" height="372" rx="4" fill="#2D6A62"/>
+                    <!-- Labels & Finger Holes on Binders 2-6 -->
+                    ${[280, 368, 456, 544, 632].map(x => `
+                        <rect x="${x + 16}" y="86" width="52" height="162" rx="4" fill="#F8FAFC"/>
+                        <line x1="${x + 42}" y1="112" x2="${x + 42}" y2="220" stroke="#475569" stroke-width="8" stroke-dasharray="18 8" stroke-linecap="round"/>
+                        <circle cx="${x + 42}" cy="332" r="20" fill="#0F172A" stroke="#CBD5E1" stroke-width="5"/>
+                    `).join('')}
+                </svg>`,
+
+                // 6.png: ขวดสเปรย์สีฟ้า + ผ้าเช็ดสีฟ้าพับ 2 ชั้น + กระถางต้นไม้ขวา
+                spray: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="bottleGrad" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#87CEFA"/>
+                            <stop offset="50%" stop-color="#5BBCE8"/>
+                            <stop offset="100%" stop-color="#3A9AD9"/>
+                        </linearGradient>
+                        <linearGradient id="clothTop" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#60A5FA"/>
+                            <stop offset="100%" stop-color="#2563EB"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="800" height="500" rx="28" fill="#FDFBF2"/>
+                    <!-- Soft floor shadows -->
+                    <ellipse cx="260" cy="442" rx="165" ry="20" fill="#E5E0CE"/>
+                    <ellipse cx="628" cy="442" rx="90" ry="16" fill="#E5E0CE"/>
+                    <!-- Spray Bottle -->
+                    <g transform="translate(240, 36)">
+                        <!-- Trigger & Nozzle -->
+                        <path d="M56,42 Q32,88 10,118 L28,128 Q54,96 76,56 Z" fill="#0B3B8C"/>
+                        <path d="M40,16 L168,26 Q192,30 198,64 L106,64 L40,48 Z" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2"/>
+                        <rect x="26" y="14" width="26" height="36" rx="4" fill="#0B3B8C"/>
+                        <!-- Blue Cap -->
+                        <rect x="96" y="76" width="62" height="44" rx="6" fill="#0B3B8C"/>
+                        <!-- Bottle Body -->
+                        <path d="M98,120 L156,120 C176,175 190,235 190,330 C190,375 182,394 156,396 L96,396 C70,394 62,375 62,330 C62,250 76,205 90,175 C98,158 98,140 98,120 Z" fill="#BAE6FD" opacity="0.85"/>
+                        <!-- Liquid Inside -->
+                        <path d="M72,226 Q126,238 184,220 C188,262 190,295 190,330 C190,375 182,394 156,396 L96,396 C70,394 62,375 62,330 C62,285 66,255 72,226 Z" fill="url(#bottleGrad)"/>
+                        <!-- Glass highlight -->
+                        <path d="M94,242 L94,368" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" opacity="0.35"/>
+                    </g>
+                    <!-- Folded Blue Microfiber Cloth (Bottom Left) -->
+                    <g transform="translate(80, 315)">
+                        <!-- Bottom fold -->
+                        <path d="M12,72 L160,115 Q195,124 220,104 L288,60 Q302,48 286,38 L142,8 L12,48 Q0,58 12,72 Z" fill="#1D4ED8"/>
+                        <!-- Top fold -->
+                        <path d="M12,44 L152,86 Q186,96 212,78 L286,36 Q298,26 278,16 L152,-22 Q132,-26 116,-16 L12,24 Q0,32 12,44 Z" fill="url(#clothTop)"/>
+                        <!-- Fold crease -->
+                        <path d="M84,54 L182,4" stroke="#1E40AF" stroke-width="4" opacity="0.45"/>
+                    </g>
+                    <!-- Potted Plant (Right) -->
+                    <g transform="translate(532, 95)">
+                        <ellipse cx="96" cy="95" rx="28" ry="86" fill="#2E7D32"/>
+                        <ellipse cx="56" cy="118" rx="26" ry="72" transform="rotate(-28 56 118)" fill="#388E3C"/>
+                        <ellipse cx="136" cy="118" rx="26" ry="72" transform="rotate(28 136 118)" fill="#388E3C"/>
+                        <ellipse cx="38" cy="158" rx="22" ry="56" transform="rotate(-52 38 158)" fill="#4CAF50"/>
+                        <ellipse cx="154" cy="158" rx="22" ry="56" transform="rotate(52 154 158)" fill="#4CAF50"/>
+                        <polygon points="34,205 158,205 142,340 50,340" fill="#E7E2D8" stroke="#D6D0C4" stroke-width="2"/>
+                        <rect x="28" y="196" width="136" height="22" rx="4" fill="#EFECE6"/>
+                    </g>
+                </svg>`,
+
+                // 8.png: โต๊ะทำงานสะอาด จอคอมบนแท่นไม้ คีย์บอร์ด เมาส์ แก้วปากกา ต้นไม้
+                desk: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="screenGrad" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#4B5563"/>
+                            <stop offset="50%" stop-color="#374151"/>
+                            <stop offset="100%" stop-color="#1F2937"/>
+                        </linearGradient>
+                        <linearGradient id="deskTop" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#E0B173"/>
+                            <stop offset="100%" stop-color="#C99252"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="800" height="500" rx="28" fill="#FAF7FC"/>
+                    <!-- Wooden Desk -->
+                    <polygon points="64,344 736,344 762,462 38,462" fill="url(#deskTop)"/>
+                    <rect x="38" y="462" width="724" height="24" rx="4" fill="#B57E40"/>
+                    <!-- Pen Cup (Left) -->
+                    <g transform="translate(88, 224)">
+                        <line x1="22" y1="64" x2="4" y2="6" stroke="#991B1B" stroke-width="10" stroke-linecap="round"/>
+                        <line x1="42" y1="64" x2="36" y2="2" stroke="#0F766E" stroke-width="10" stroke-linecap="round"/>
+                        <line x1="60" y1="64" x2="64" y2="8" stroke="#CA8A04" stroke-width="10" stroke-linecap="round"/>
+                        <line x1="78" y1="64" x2="96" y2="12" stroke="#1D4ED8" stroke-width="10" stroke-linecap="round"/>
+                        <rect x="8" y="58" width="84" height="106" rx="6" fill="#94A3B8"/>
+                        <rect x="8" y="58" width="28" height="106" rx="4" fill="#CBD5E1" opacity="0.5"/>
+                    </g>
+                    <!-- Wooden Monitor Stand -->
+                    <rect x="316" y="348" width="188" height="44" rx="6" fill="#D4A36A" stroke="#B07D42" stroke-width="2"/>
+                    <rect x="316" y="348" width="188" height="12" rx="4" fill="#E6BE8A"/>
+                    <!-- Monitor Base & Neck -->
+                    <ellipse cx="410" cy="348" rx="74" ry="12" fill="#1F2937"/>
+                    <rect x="382" y="284" width="56" height="64" fill="#111827"/>
+                    <!-- Monitor Frame & Screen -->
+                    <rect x="242" y="74" width="336" height="218" rx="14" fill="#18181B"/>
+                    <rect x="258" y="90" width="304" height="178" rx="4" fill="url(#screenGrad)"/>
+                    <circle cx="410" cy="280" r="4" fill="#9CA3AF"/>
+                    <!-- Keyboard -->
+                    <polygon points="222,402 522,402 536,442 206,442" fill="#1F2937"/>
+                    <line x1="234" y1="414" x2="510" y2="414" stroke="#4B5563" stroke-width="5" stroke-dasharray="14 6"/>
+                    <line x1="226" y1="426" x2="518" y2="426" stroke="#4B5563" stroke-width="5" stroke-dasharray="14 6"/>
+                    <!-- Mouse -->
+                    <ellipse cx="596" cy="422" rx="34" ry="20" fill="#1F2937"/>
+                    <ellipse cx="592" cy="416" rx="16" ry="7" fill="#374151"/>
+                    <!-- Potted Plant (Right) -->
+                    <g transform="translate(612, 180)">
+                        <ellipse cx="58" cy="54" rx="18" ry="50" fill="#2E7D32"/>
+                        <ellipse cx="32" cy="70" rx="16" ry="42" transform="rotate(-30 32 70)" fill="#388E3C"/>
+                        <ellipse cx="84" cy="70" rx="16" ry="42" transform="rotate(30 84 70)" fill="#388E3C"/>
+                        <ellipse cx="22" cy="94" rx="14" ry="30" transform="rotate(-55 22 94)" fill="#4CAF50"/>
+                        <ellipse cx="94" cy="94" rx="14" ry="30" transform="rotate(55 94 94)" fill="#4CAF50"/>
+                        <polygon points="18,112 98,112 88,196 28,196" fill="#E7E5E4"/>
+                        <rect x="14" y="106" width="88" height="14" rx="3" fill="#F5F5F4"/>
+                    </g>
+                </svg>`,
+
+                // 10.png: เช็คลิสต์ + นาฬิกาฝั่งซ้าย (พื้นฟ้าอ่อน) | รูปคน 2 คน + เครื่องหมายถูกสีเขียวฝั่งขวา
+                habit: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
+                    <rect width="800" height="500" rx="28" fill="#FFF9F7"/>
+                    <!-- Left panel light-blue backdrop matching original -->
+                    <rect x="0" y="0" width="424" height="500" rx="24" fill="#EBF3FC"/>
+                    <!-- Clipboard (Slightly tilted) -->
+                    <g transform="rotate(-6 155 250)">
+                        <rect x="44" y="42" width="224" height="416" rx="22" fill="#334155" stroke="#1E293B" stroke-width="8"/>
+                        <rect x="66" y="72" width="180" height="362" rx="10" fill="#FFFFFF"/>
+                        <!-- Top Metallic Clip -->
+                        <rect x="104" y="18" width="104" height="52" rx="12" fill="#94A3B8" stroke="#1E293B" stroke-width="7"/>
+                        <circle cx="156" cy="30" r="10" fill="#EBF3FC" stroke="#1E293B" stroke-width="5"/>
+                        <!-- 3 Checkboxes + Green Checks + Lines -->
+                        ${[132, 228, 324].map(y => `
+                            <rect x="86" y="${y}" width="36" height="36" rx="6" fill="none" stroke="#1E293B" stroke-width="6"/>
+                            <path d="M90,${y + 16} L104,${y + 30} L132,${y - 4}" fill="none" stroke="#16A34A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+                            <line x1="142" y1="${y + 18}" x2="226" y2="${y + 18}" stroke="#334155" stroke-width="9" stroke-linecap="round"/>
+                        `).join('')}
+                    </g>
+                    <!-- Round Blue Wall Clock -->
+                    <g transform="translate(324, 336)">
+                        <circle cx="0" cy="0" r="118" fill="#2563EB" stroke="#1E3A8A" stroke-width="10"/>
+                        <circle cx="0" cy="0" r="92" fill="#F8FAFC" stroke="#1E3A8A" stroke-width="5"/>
+                        <!-- Clock Ticks -->
+                        <line x1="0" y1="-82" x2="0" y2="-66" stroke="#1E3A8A" stroke-width="8" stroke-linecap="round"/>
+                        <line x1="82" y1="0" x2="66" y2="0" stroke="#1E3A8A" stroke-width="8" stroke-linecap="round"/>
+                        <line x1="0" y1="82" x2="0" y2="66" stroke="#1E3A8A" stroke-width="8" stroke-linecap="round"/>
+                        <line x1="-82" y1="0" x2="-66" y2="0" stroke="#1E3A8A" stroke-width="8" stroke-linecap="round"/>
+                        <!-- Clock Hands -->
+                        <line x1="0" y1="0" x2="8" y2="-64" stroke="#1E3A8A" stroke-width="10" stroke-linecap="round"/>
+                        <line x1="0" y1="0" x2="54" y2="-36" stroke="#1E3A8A" stroke-width="10" stroke-linecap="round"/>
+                        <circle cx="0" cy="0" r="10" fill="#1E3A8A"/>
+                    </g>
+                    <!-- Two Navy Human Icons (Right Half) -->
+                    <g fill="#073B6B">
+                        <!-- Person 1 -->
+                        <circle cx="516" cy="96" r="46"/>
+                        <path d="M446,204 C446,166 476,154 516,154 C556,154 586,166 586,204 L586,338 C586,352 562,352 562,338 L562,226 L552,226 L552,446 C552,462 522,462 522,446 L522,340 L510,340 L510,446 C510,462 480,462 480,446 L480,226 L470,226 L470,338 C470,352 446,352 446,338 Z"/>
+                        <!-- Person 2 -->
+                        <circle cx="668" cy="96" r="46"/>
+                        <path d="M598,204 C598,166 628,154 668,154 C708,154 738,166 738,204 L738,338 C738,352 714,352 714,338 L714,226 L704,226 L704,446 C704,462 674,462 674,446 L674,340 L662,340 L662,446 C662,462 632,462 632,446 L632,226 L622,226 L622,338 C622,352 598,352 598,338 Z"/>
+                    </g>
+                    <!-- Vibrant Green Checkmark Badge -->
+                    <circle cx="708" cy="396" r="78" fill="#22A03A" stroke="#FFFFFF" stroke-width="6"/>
+                    <path d="M670,398 L698,424 L748,368" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>`
+            };
+            return svgs[card.svgType] || '';
+        }
+
+        function getFallbackCardHTML(card) {
+            return `
+                <div class="w-full h-full flex items-center justify-center rounded-2xl overflow-hidden bg-white">
+                    ${getCardSVGString(card, true)}
+                </div>
+            `;
+        }
+
+        /**
+         * แปลงป้าย 5ส. เป็นไฟล์ PNG คมชัดระดับ HD (1000x625 px)
+         * โดยวาดฟอนต์ไทย Prompt ลงบน Canvas โดยตรงเพื่อให้ตัวอักษรคมชัด 100%
+         */
+        function downloadCardPNG(cardId) {
+            const card = CARDS_5S.find(c => c.id === cardId);
+            if (!card) return;
+
+            const fileNumber = CARDS_5S.findIndex(c => c.id === cardId) + 1;
+            const filename = `${fileNumber}.png`;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 1000;
+            canvas.height = 625;
+            const ctx = canvas.getContext('2d');
+
+            // วาดพื้นหลังและกราฟิกจาก SVG (ไม่ใส่ text ใน SVG เพื่อวาดด้วยฟอนต์ Prompt บน Canvas)
+            const svgStr = getCardSVGString(card, false);
+            const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+
+            const img = new Image();
+            img.onload = () => {
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                URL.revokeObjectURL(url);
+
+                // วาดข้อความไทยด้วยฟอนต์ Prompt คมชัดระดับ HD
+                const scale = 1.25; // 1000 / 800
+                ctx.save();
+                ctx.scale(scale, scale);
+
+                if (card.side === 'A') {
+                    const circleColors = { 1: '#004785', 2: '#007A33', 3: '#F08C00', 4: '#632CA6', 5: '#D62D6C' };
+                    const col = circleColors[card.pairId] || card.color;
+                    const lines = CARD_TEXT_LINES[card.pairId] || [card.desc];
+
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.font = '800 132px "Prompt", sans-serif';
+                    ctx.fillText(card.num, 155, 200);
+
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'alphabetic';
+                    ctx.fillStyle = col;
+                    ctx.font = '800 76px "Prompt", sans-serif';
+                    ctx.fillText(card.title, 300, 155);
+
+                    ctx.font = '700 44px "Prompt", "Inter", sans-serif';
+                    ctx.fillText(card.subtitle, 300, 218);
+
+                    ctx.fillStyle = '#1E293B';
+                    ctx.font = '500 34px "Prompt", sans-serif';
+                    lines.forEach((line, idx) => {
+                        ctx.fillText(line, 300, 292 + idx * 52);
+                    });
+                } else if (card.svgType === 'box') {
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'alphabetic';
+                    ctx.fillStyle = '#1E293B';
+                    ctx.font = '800 44px "Prompt", sans-serif';
+                    ctx.fillText('สิ่งของ', 330, 352);
+                    ctx.fillText('ไม่จำเป็น', 330, 402);
+                }
+
+                ctx.restore();
+
+                const link = document.createElement('a');
+                link.download = filename;
+                link.href = canvas.toDataURL('image/png');
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+            img.src = url;
+        }
+
+        function downloadAllCardsPNG() {
+            showToast('กำลังดาวน์โหลดไฟล์ 1.png ถึง 10.png (HD)...', 'info');
+            CARDS_5S.forEach((card, index) => {
+                setTimeout(() => {
+                    downloadCardPNG(card.id);
+                }, index * 320);
+            });
+        }
+
+        /**
+         * Renders the real uploaded image (images/1.png .. images/10.png).
+         * If the image file is not found yet (e.g., before uploading to GitHub),
+         * gracefully swaps to the built-in 5S HD vector card!
+         */
+        function renderCardFrontHTML(card) {
+            const fallbackId = `fb-${card.id}-${Math.random().toString(36).slice(2, 7)}`;
+            return `
+                <div class="w-full h-full relative flex items-center justify-center bg-white rounded-2xl overflow-hidden">
+                    <img src="${card.img}" alt="${card.title || card.label}"
+                        class="w-full h-full object-contain p-1"
+                        onerror="this.style.display='none'; document.getElementById('${fallbackId}').classList.remove('hidden');">
+                    <div id="${fallbackId}" class="hidden w-full h-full">
+                        ${getFallbackCardHTML(card)}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderAnswerKeyModal() {
+            const container = document.getElementById('answers-grid');
+            let html = '';
+            for (let p = 1; p <= 5; p++) {
+                const cardA = CARDS_5S.find(c => c.pairId === p && c.side === 'A');
+                const cardB = CARDS_5S.find(c => c.pairId === p && c.side === 'B');
+                const numA = (p - 1) * 2 + 1;
+                const numB = (p - 1) * 2 + 2;
+                html += `
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+                        <div class="text-xs font-extrabold uppercase tracking-wider mb-3 flex flex-wrap items-center gap-2" style="color:${cardA.color}">
+                            <span class="w-5 h-5 rounded-full text-white flex items-center justify-center text-[11px]" style="background:${cardA.color}">${p}</span>
+                            <span>คู่ที่ ${p}: ${PAIR_NAMES[p]}</span>
+                            <span class="text-slate-400 font-normal ml-auto">ไฟล์: ${cardA.img} คู่กับ ${cardB.img}</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                            <div class="flex flex-col gap-2">
+                                <div class="aspect-[16/10] rounded-xl overflow-hidden border border-slate-200 bg-white">${getFallbackCardHTML(cardA)}</div>
+                                <button onclick="downloadCardPNG('${cardA.id}')" class="w-full py-1.5 px-3 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 text-xs font-semibold transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-download mr-1"></i> ดาวน์โหลด ${numA}.png (HD)
+                                </button>
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <div class="aspect-[16/10] rounded-xl overflow-hidden border border-slate-200 bg-white">${getFallbackCardHTML(cardB)}</div>
+                                <button onclick="downloadCardPNG('${cardB.id}')" class="w-full py-1.5 px-3 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 text-xs font-semibold transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-download mr-1"></i> ดาวน์โหลด ${numB}.png (HD)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+        }
+
+        /* ===================================================================
+           HOST CONTROLLER LOGIC
+           =================================================================== */
+        function enterHostMode() {
+            initAudio();
+            showView('view-host');
+            initHostPeer();
+        }
+
+        function confirmBackToLanding() {
+            if (hostState.timerInterval) clearInterval(hostState.timerInterval);
+            if (peer) {
+                peer.destroy();
+                peer = null;
+            }
+            hostState.players = [];
+            hostState.leaderboard = [];
+            showView('view-landing');
+        }
+
+        function initHostPeer() {
+            // สร้างรหัสห้องแบบสุ่ม 4 หลัก
+            hostState.roomCode = Math.floor(1000 + Math.random() * 9000).toString();
+            const peerId = `5s-match-room-${hostState.roomCode}`;
+
+            document.getElementById('header-room-code').textContent = hostState.roomCode;
+            document.getElementById('qr-room-code').textContent = hostState.roomCode;
+            generateHostQRCode(hostState.roomCode);
+
+            try {
+                peer = new Peer(peerId);
+
+                peer.on('open', () => {
+                    const badge = document.getElementById('host-status-badge');
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+                    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> พร้อมรับผู้เล่น (Online)';
+                });
+
+                peer.on('connection', (conn) => {
+                    conn.on('data', (data) => handleHostReceiveData(conn, data));
+                    conn.on('close', () => {
+                        hostState.players = hostState.players.filter(p => p.id !== conn.peer);
+                        updateHostUI();
+                    });
+                });
+
+                peer.on('error', (err) => {
+                    console.warn('PeerJS Host error:', err);
+                    const badge = document.getElementById('host-status-badge');
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+                    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> โหมดจำลอง/ออฟไลน์';
+                });
+            } catch (e) {
+                console.warn('PeerJS init failed:', e);
+            }
+
+            updateHostTimerDisplay();
+            updateHostUI();
+        }
+
+        function generateHostQRCode(roomCode) {
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = '';
+            const baseUrl = window.location.href.split('?')[0].split('#')[0];
+            const joinUrl = `${baseUrl}?room=${roomCode}`;
+
+            new QRCode(qrContainer, {
+                text: joinUrl,
+                width: 184,
+                height: 184,
+                colorDark: '#2c431c',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        function copyJoinLink() {
+            const baseUrl = window.location.href.split('?')[0].split('#')[0];
+            const joinUrl = `${baseUrl}?room=${hostState.roomCode}`;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = joinUrl;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('คัดลอกลิงก์เข้าเล่นเรียบร้อยแล้ว!', 'success');
+        }
+
+        function generateUniquePlayerCode() {
+            let code;
+            do {
+                code = Math.floor(100 + Math.random() * 900).toString();
+            } while (hostState.players.some(p => p.code === code));
+            return code;
+        }
+
+        function handleHostReceiveData(conn, data) {
+            if (data.type === 'JOIN') {
+                const existing = hostState.players.find(p => p.id === conn.peer);
+                if (existing) return;
+
+                const playerCode = generateUniquePlayerCode();
+                const newPlayer = {
+                    id: conn.peer,
+                    conn: conn,
+                    name: data.name || 'ผู้เล่น',
+                    code: playerCode,
+                    card: null,
+                    matched: false,
+                    matchedWith: null,
+                    isBot: false
+                };
+                hostState.players.push(newPlayer);
+                playSound('join');
+
+                conn.send({
+                    type: 'JOIN_ACK',
+                    code: playerCode,
+                    name: newPlayer.name,
+                    phase: hostState.phase
+                });
+
+                showToast(`${newPlayer.name} เข้าร่วมห้องแล้ว!`, 'info');
+                updateHostUI();
+            }
+            else if (data.type === 'VERIFY_MATCH') {
+                if (hostState.phase !== 'PLAYING') return;
+                const requester = hostState.players.find(p => p.id === conn.peer);
+                const target = hostState.players.find(p => p.code === data.targetCode);
+
+                if (!requester || requester.matched) return;
+
+                if (!target) {
+                    conn.send({ type: 'MATCH_RESULT', success: false, message: 'ไม่พบรหัสผู้เล่นนี้ ลองตรวจสอบตัวเลขอีกครั้ง' });
+                    return;
+                }
+                if (target.id === requester.id) {
+                    conn.send({ type: 'MATCH_RESULT', success: false, message: 'ไม่สามารถกรอกรหัสของตัวเองได้ครับ' });
+                    return;
+                }
+                if (target.matched) {
+                    conn.send({ type: 'MATCH_RESULT', success: false, message: `${target.name} จับคู่สำเร็จไปแล้วครับ` });
+                    return;
+                }
+
+                // ตรวจสอบว่าเป็นป้าย 5ส. คู่เดียวกัน (pairId ตรงกัน และคนละฝั่ง A กับ B)
+                if (requester.card && target.card &&
+                    requester.card.pairId === target.card.pairId &&
+                    requester.card.side !== target.card.side) {
+
+                    requester.matched = true;
+                    requester.matchedWith = target.name;
+                    target.matched = true;
+                    target.matchedWith = requester.name;
+
+                    const elapsed = hostState.duration - hostState.timeLeft;
+                    hostState.leaderboard.push({
+                        pairId: requester.card.pairId,
+                        pairName: PAIR_NAMES[requester.card.pairId],
+                        names: `${requester.name} & ${target.name}`,
+                        timeElapsed: elapsed
+                    });
+
+                    playSound('match');
+                    fireConfetti();
+                    showToast(`🎉 ${requester.name} จับคู่กับ ${target.name} สำเร็จ! (${PAIR_NAMES[requester.card.pairId]})`, 'success');
+
+                    const payloadForReq = {
+                        type: 'MATCH_RESULT',
+                        success: true,
+                        partnerName: target.name,
+                        pairName: PAIR_NAMES[requester.card.pairId]
+                    };
+                    const payloadForTarget = {
+                        type: 'MATCH_RESULT',
+                        success: true,
+                        partnerName: requester.name,
+                        pairName: PAIR_NAMES[requester.card.pairId]
+                    };
+
+                    if (requester.conn) requester.conn.send(payloadForReq);
+                    if (target.conn) target.conn.send(payloadForTarget);
+
+                    updateHostUI();
+
+                    // หากทุกคนจับคู่ครบแล้ว ให้จบเกมทันที
+                    const totalPossiblePairs = Math.floor(hostState.players.length / 2);
+                    if (totalPossiblePairs > 0 && hostState.leaderboard.length >= totalPossiblePairs) {
+                        hostFinishGame(true);
+                    }
+                } else {
+                    conn.send({
+                        type: 'MATCH_RESULT',
+                        success: false,
+                        message: `ยังไม่ใช่คู่ที่ถูกต้องนะ! (${target.name} ถือป้ายคนละคู่กัน)`
+                    });
+                }
+            }
+        }
+
+        function setGameDuration(seconds) {
+            if (hostState.phase !== 'LOBBY') return;
+            hostState.duration = seconds;
+            hostState.timeLeft = seconds;
+            updateHostTimerDisplay();
+
+            document.querySelectorAll('.dur-btn').forEach(btn => {
+                if (parseInt(btn.dataset.sec) === seconds) {
+                    btn.className = 'dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border-2 border-[#72934C] bg-[#EDF3E6] text-[#2C431C] cursor-pointer';
+                } else {
+                    btn.className = 'dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-[#D4E2C4] bg-[#F4F7F0] text-[#2C431C] hover:bg-[#EDF3E6] hover:border-[#72934C] cursor-pointer';
+                }
+            });
+        }
+
+        function assignBalancedCards(players) {
+            const count = players.length;
+            const deck = [];
+            const pairCount = Math.floor(count / 2);
+
+            // สุ่มลำดับ 5ส. เพื่อไม่ให้ซ้ำเดิมทุกรอบ
+            const pairOrder = [1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
+
+            for (let i = 0; i < pairCount; i++) {
+                const pId = pairOrder[i % 5];
+                const cardA = CARDS_5S.find(c => c.pairId === pId && c.side === 'A');
+                const cardB = CARDS_5S.find(c => c.pairId === pId && c.side === 'B');
+                deck.push(cardA, cardB);
+            }
+
+            // กรณีจำนวนคนเป็นเลขคี่ แจกป้ายเพิ่ม 1 ใบ
+            if (count % 2 === 1) {
+                const extraPair = pairOrder[pairCount % 5];
+                deck.push(CARDS_5S.find(c => c.pairId === extraPair && c.side === 'A'));
+            }
+
+            // Fisher-Yates Shuffle
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+
+            players.forEach((p, idx) => {
+                p.card = deck[idx];
+                p.matched = false;
+                p.matchedWith = null;
+            });
+        }
+
+        function hostStartGame() {
+            if (hostState.players.length === 0) {
+                showToast('ยังไม่มีผู้เข้าเล่นในห้อง กรุณารอพนักงานสแกน QR Code หรือกดเพิ่มผู้เล่นจำลองครับ', 'warning');
+                return;
+            }
+            if (hostState.phase === 'PLAYING' || hostState.phase === 'COUNTDOWN') return;
+
+            initAudio();
+            hostState.phase = 'COUNTDOWN';
+            hostState.leaderboard = [];
+            hostState.timeLeft = hostState.duration;
+
+            assignBalancedCards(hostState.players);
+
+            // ส่งสัญญาณเริ่มนับถอยหลัง 3-2-1 พร้อมข้อมูลป้ายไปยังมือถือทุกคน
+            hostState.players.forEach(p => {
+                if (p.conn) {
+                    p.conn.send({
+                        type: 'START_GAME',
+                        card: p.card,
+                        duration: hostState.duration,
+                        countdown: 3
+                    });
+                }
+            });
+
+            updateHostUI();
+            document.getElementById('host-phase-label').textContent = 'กำลังนับถอยหลัง...';
+            document.getElementById('host-phase-label').className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+            document.getElementById('btn-start-game').disabled = true;
+            document.getElementById('btn-start-game').classList.add('opacity-50', 'cursor-not-allowed');
+
+            let preCount = 3;
+            playSound('tick');
+            const preInterval = setInterval(() => {
+                preCount--;
+                if (preCount > 0) {
+                    playSound('tick');
+                } else {
+                    clearInterval(preInterval);
+                    playSound('go');
+                    beginHostActiveTimer();
+                }
+            }, 1000);
+        }
+
+        function beginHostActiveTimer() {
+            hostState.phase = 'PLAYING';
+            document.getElementById('host-phase-label').textContent = 'กำลังแข่งขัน! (ป้ายเปิดแล้ว)';
+            document.getElementById('host-phase-label').className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 animate-pulse';
+
+            updateHostTimerDisplay();
+            hostState.timerInterval = setInterval(() => {
+                hostState.timeLeft--;
+                updateHostTimerDisplay();
+
+                if (hostState.timeLeft <= 5 && hostState.timeLeft > 0) {
+                    playSound('tick');
+                }
+                if (hostState.timeLeft <= 0) {
+                    hostFinishGame(false);
+                }
+            }, 1000);
+
+            // หากมีผู้เล่นจำลอง (Bot) ให้จำลองการจับคู่สำเร็จทีละคู่เพื่อให้เห็นภาพการทำงาน
+            simulateBotsMatching();
+        }
+
+        function hostFinishGame(allMatched) {
+            clearInterval(hostState.timerInterval);
+            hostState.phase = 'FINISHED';
+            playSound(allMatched ? 'match' : 'timeup');
+            if (allMatched) fireConfetti();
+
+            document.getElementById('host-phase-label').textContent = allMatched ? 'จับคู่ครบทุกคนแล้ว! 🎉' : 'หมดเวลาการแข่งขัน!';
+            document.getElementById('host-phase-label').className = allMatched
+                ? 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white'
+                : 'px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700';
+
+            hostState.players.forEach(p => {
+                if (p.conn) {
+                    p.conn.send({ type: 'GAME_OVER', allMatched });
+                }
+            });
+
+            showToast(allMatched ? 'ยอดเยี่ยม! พนักงานจับคู่ครบทั้งหมดแล้ว!' : 'หมดเวลาแล้ว! สามารถกด "เฉลย 5ส." เพื่อสรุปกิจกรรมได้', allMatched ? 'success' : 'info');
+            updateHostUI();
+        }
+
+        function hostResetGame() {
+            if (hostState.timerInterval) clearInterval(hostState.timerInterval);
+            hostState.phase = 'LOBBY';
+            hostState.timeLeft = hostState.duration;
+            hostState.leaderboard = [];
+            hostState.players.forEach(p => {
+                p.card = null;
+                p.matched = false;
+                p.matchedWith = null;
+                if (p.conn) {
+                    p.conn.send({ type: 'RESET_GAME' });
+                }
+            });
+
+            document.getElementById('host-phase-label').textContent = 'รอผู้เล่นสแกน QR';
+            document.getElementById('host-phase-label').className = 'px-3 py-1 rounded-full text-xs font-bold bg-[#EDF3E6] text-[#3B5423]';
+            document.getElementById('btn-start-game').disabled = false;
+            document.getElementById('btn-start-game').classList.remove('opacity-50', 'cursor-not-allowed');
+
+            updateHostTimerDisplay();
+            updateHostUI();
+            showToast('รีเซ็ตเกมเรียบร้อย! ป้ายบนมือถือทุกคนพลิกกลับด้านหลังแล้ว', 'info');
+        }
+
+        function updateHostTimerDisplay() {
+            const mins = Math.floor(hostState.timeLeft / 60).toString().padStart(2, '0');
+            const secs = (hostState.timeLeft % 60).toString().padStart(2, '0');
+            const display = document.getElementById('host-timer-display');
+            display.textContent = `${mins}:${secs}`;
+
+            if (hostState.timeLeft <= 10 && hostState.phase === 'PLAYING') {
+                display.classList.add('text-rose-400');
+            } else {
+                display.classList.remove('text-rose-400');
+            }
+
+            const pct = Math.max(0, (hostState.timeLeft / hostState.duration) * 100);
+            document.getElementById('host-timer-bar').style.width = `${pct}%`;
+        }
+
+        function updateHostUI() {
+            const total = hostState.players.length;
+            const possiblePairs = Math.floor(total / 2);
+
+            document.getElementById('stat-total-players').textContent = total;
+            document.getElementById('stat-matched-pairs').textContent = `${hostState.leaderboard.length} คู่`;
+            document.getElementById('stat-possible-pairs').textContent = `${possiblePairs} คู่`;
+
+            // Odd player warning
+            const oddWarning = document.getElementById('odd-player-warning');
+            if (total > 0 && total % 2 === 1 && hostState.phase === 'LOBBY') {
+                oddWarning.classList.remove('hidden');
+            } else {
+                oddWarning.classList.add('hidden');
+            }
+
+            // Players Grid
+            const grid = document.getElementById('host-players-grid');
+            if (total === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-10 text-[#6E825E]">
+                        <i class="fa-solid fa-mobile-screen-button text-4xl mb-3 opacity-30 block"></i>
+                        <p class="text-sm font-medium">รอพนักงานสแกน QR Code เข้าสู่ห้องเกม...</p>
+                        <p class="text-xs mt-1">หรือกดปุ่ม "+ เพิ่มผู้เล่นจำลอง" เพื่อทดลองระบบได้เลย</p>
+                    </div>`;
+            } else {
+                grid.innerHTML = hostState.players.map(p => `
+                    <div class="p-3 rounded-2xl border ${p.matched ? 'bg-[#EDF3E6] border-[#72934C]' : 'bg-[#F8FAF5] border-[#D4E2C4]'} flex items-center gap-2.5 transition-all">
+                        <div class="w-9 h-9 rounded-xl ${p.matched ? 'bg-[#516E32] text-white' : 'bg-[#72934C] text-white'} flex items-center justify-center font-bold text-xs shrink-0">
+                            ${p.matched ? '<i class="fa-solid fa-check"></i>' : p.code}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-bold text-[#2C431C] truncate">${p.name}</div>
+                            <div class="text-[11px] ${p.matched ? 'text-[#516E32] font-semibold' : 'text-[#6E825E]'} truncate">
+                                ${p.matched ? `คู่กับ ${p.matchedWith}` : (p.isBot ? 'ผู้เล่นจำลอง' : `รหัส: ${p.code}`)}
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Leaderboard
+            const lb = document.getElementById('host-leaderboard-list');
+            if (hostState.leaderboard.length === 0) {
+                lb.innerHTML = `<div class="text-center py-6 text-[#6E825E] text-sm">ยังไม่มีผู้จับคู่สำเร็จ — เมื่อผู้เล่นหาคู่เจอและกรอกรหัสคู่ จะแสดงผลที่นี่ทันที</div>`;
+            } else {
+                lb.innerHTML = hostState.leaderboard.map((item, idx) => {
+                    const cardMeta = CARDS_5S.find(c => c.pairId === item.pairId && c.side === 'A');
+                    return `
+                        <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F8FAF5] border border-[#D4E2C4]">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs text-white shrink-0 ${idx === 0 ? 'bg-[#F7941D]' : idx === 1 ? 'bg-[#72934C]' : idx === 2 ? 'bg-[#516E32]' : 'bg-[#2C431C]'}">
+                                    #${idx + 1}
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="font-bold text-sm text-[#2C431C] truncate">${item.names}</div>
+                                    <div class="text-xs font-semibold" style="color:${cardMeta.color}">${item.pairName}</div>
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-lg bg-white border border-[#D4E2C4] text-xs font-bold text-[#4B5E3C] shrink-0">
+                                ${item.timeElapsed} วินาที
+                            </span>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        /* ===================================================================
+           SIMULATED PLAYERS (FOR EASY DEMO / TESTING)
+           =================================================================== */
+        const BOT_NAMES = ['สมชาย (HR)', 'สมหญิง (บัญชี)', 'วิชัย (ผลิต)', 'นภา (ขาย)', 'ธนา (IT)', 'พิมพ์ (การตลาด)', 'กิตติ (คลัง)', 'อรทัย (จัดซื้อ)', 'ปกรณ์ (QA)', 'มณี (ธุรการ)'];
+
+        function addSimulatedPair() {
+            if (hostState.phase !== 'LOBBY') {
+                showToast('กรุณากด "รอบใหม่" ก่อนเพิ่มผู้เล่นครับ', 'warning');
+                return;
+            }
+            for (let i = 0; i < 2; i++) {
+                const idx = hostState.players.length % BOT_NAMES.length;
+                hostState.players.push({
+                    id: `bot-${Date.now()}-${i}-${Math.random()}`,
+                    conn: null,
+                    name: BOT_NAMES[idx],
+                    code: generateUniquePlayerCode(),
+                    card: null,
+                    matched: false,
+                    matchedWith: null,
+                    isBot: true
+                });
+            }
+            playSound('join');
+            updateHostUI();
+        }
+
+        function clearSimulatedPlayers() {
+            hostState.players = hostState.players.filter(p => !p.isBot);
+            updateHostUI();
+        }
+
+        function simulateBotsMatching() {
+            const bots = hostState.players.filter(p => p.isBot);
+            if (bots.length < 2) return;
+
+            // จับคู่บอทที่ถือป้ายคู่กันให้อัตโนมัติทุกๆ 4-7 วินาที เพื่อสาธิต Leaderboard
+            const botPairs = [];
+            const used = new Set();
+            for (let i = 0; i < bots.length; i++) {
+                if (used.has(bots[i].id)) continue;
+                for (let j = i + 1; j < bots.length; j++) {
+                    if (used.has(bots[j].id)) continue;
+                    if (bots[i].card && bots[j].card &&
+                        bots[i].card.pairId === bots[j].card.pairId &&
+                        bots[i].card.side !== bots[j].card.side) {
+                        botPairs.push([bots[i], bots[j]]);
+                        used.add(bots[i].id);
+                        used.add(bots[j].id);
+                        break;
+                    }
+                }
+            }
+
+            botPairs.forEach((pair, index) => {
+                const delay = (index + 1) * 4500 + Math.random() * 2000;
+                setTimeout(() => {
+                    if (hostState.phase !== 'PLAYING') return;
+                    const [b1, b2] = pair;
+                    if (b1.matched || b2.matched) return;
+                    b1.matched = true; b1.matchedWith = b2.name;
+                    b2.matched = true; b2.matchedWith = b1.name;
+
+                    hostState.leaderboard.push({
+                        pairId: b1.card.pairId,
+                        pairName: PAIR_NAMES[b1.card.pairId],
+                        names: `${b1.name} & ${b2.name}`,
+                        timeElapsed: hostState.duration - hostState.timeLeft
+                    });
+                    playSound('match');
+                    updateHostUI();
+
+                    const totalPossiblePairs = Math.floor(hostState.players.length / 2);
+                    if (totalPossiblePairs > 0 && hostState.leaderboard.length >= totalPossiblePairs) {
+                        hostFinishGame(true);
+                    }
+                }, delay);
+            });
+        }
+
+        /* ===================================================================
+           MOBILE SIMULATOR MODAL CONTROLS
+           =================================================================== */
+        function openSimulatorModal() {
+            updateSimCardContent();
+            document.getElementById('sim-card-3d').classList.remove('is-flipped');
+            openModal('modal-simulator');
+        }
+
+        function toggleSimFlip() {
+            initAudio();
+            playSound('tick');
+            document.getElementById('sim-card-3d').classList.toggle('is-flipped');
+        }
+
+        function nextSimCard() {
+            simCardIndex = (simCardIndex + 1) % CARDS_5S.length;
+            updateSimCardContent();
+            document.getElementById('sim-card-3d').classList.add('is-flipped');
+        }
+
+        function updateSimCardContent() {
+            document.getElementById('sim-card-front').innerHTML = renderCardFrontHTML(CARDS_5S[simCardIndex]);
+        }
+
+        /* ===================================================================
+           PLAYER MOBILE LOGIC
+           =================================================================== */
+        function enterPlayerMode(prefillRoom = '') {
+            showView('view-player');
+            document.getElementById('player-screen-join').classList.remove('hidden');
+            document.getElementById('player-screen-game').classList.add('hidden');
+            if (prefillRoom) {
+                document.getElementById('input-room-code').value = prefillRoom;
+            }
+        }
+
+        function handlePlayerJoin(e) {
+            e.preventDefault();
+            initAudio();
+
+            const roomCode = document.getElementById('input-room-code').value.trim();
+            const playerName = document.getElementById('input-player-name').value.trim();
+            if (!roomCode || !playerName) return;
+
+            playerState.roomCode = roomCode;
+            playerState.name = playerName;
+
+            const btn = document.getElementById('btn-join-submit');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> กำลังเชื่อมต่อห้องเกม...';
+
+            const statusEl = document.getElementById('player-connection-status');
+            statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span><span>กำลังเชื่อมต่อ...</span>';
+
+            try {
+                peer = new Peer();
+                peer.on('open', () => {
+                    const hostPeerId = `5s-match-room-${roomCode}`;
+                    const conn = peer.connect(hostPeerId, { reliable: true });
+                    playerState.conn = conn;
+
+                    conn.on('open', () => {
+                        conn.send({ type: 'JOIN', name: playerName });
+                    });
+
+                    conn.on('data', (data) => handlePlayerReceiveData(data));
+
+                    conn.on('close', () => {
+                        statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>การเชื่อมต่อหลุด</span>';
+                        showToast('การเชื่อมต่อกับผู้ควบคุมเกมหลุด กรุณาสแกนเข้าใหม่', 'error');
+                    });
+
+                    conn.on('error', () => {
+                        resetJoinButton();
+                        showToast('ไม่พบห้องนี้ กรุณาตรวจสอบรหัสห้อง 4 หลักอีกครั้ง', 'error');
+                    });
+                });
+
+                peer.on('error', (err) => {
+                    console.warn('Player PeerJS error:', err);
+                    resetJoinButton();
+                    showToast('เชื่อมต่อห้องไม่สำเร็จ กรุณาตรวจสอบรหัสห้องให้ตรงกับหน้าจอใหญ่', 'error');
+                });
+            } catch (err) {
+                resetJoinButton();
+                showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
+            }
+        }
+
+        function resetJoinButton() {
+            const btn = document.getElementById('btn-join-submit');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม';
+        }
+
+        function handlePlayerReceiveData(data) {
+            if (data.type === 'JOIN_ACK') {
+                playerState.code = data.code;
+                playerState.phase = 'WAITING';
+
+                // แสดงสถานะเชื่อมต่อสำเร็จ และสลับไปหน้าป้ายด้านหลัง
+                document.getElementById('player-connection-status').innerHTML =
+                    `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span class="text-emerald-300">เชื่อมต่อห้อง ${playerState.roomCode} แล้ว</span>`;
+                document.getElementById('player-header-badge').classList.remove('hidden');
+                document.getElementById('player-header-badge').classList.add('flex');
+                document.getElementById('player-my-code').textContent = data.code;
+                document.getElementById('player-greeting').textContent = `ผู้เล่น: ${playerState.name}`;
+
+                document.getElementById('player-screen-join').classList.add('hidden');
+                document.getElementById('player-screen-game').classList.remove('hidden');
+
+                playSound('join');
+                showToast('เข้าสู่ห้องสำเร็จ! รอผู้ควบคุมเกมกดเริ่ม', 'success');
+            }
+            else if (data.type === 'START_GAME') {
+                playerState.card = data.card;
+                playerState.duration = data.duration;
+                playerState.timeLeft = data.duration;
+
+                // เตรียมภาพด้านหน้าของป้ายไว้ก่อนพลิก
+                document.getElementById('player-card-front').innerHTML = renderCardFrontHTML(data.card);
+                document.getElementById('player-matched-banner').classList.add('hidden');
+                document.getElementById('player-timeup-banner').classList.add('hidden');
+
+                // เริ่มนับถอยหลัง 3 - 2 - 1
+                runPlayerCountdown(data.countdown || 3);
+            }
+            else if (data.type === 'MATCH_RESULT') {
+                if (data.success) {
+                    playSound('match');
+                    fireConfetti();
+                    document.getElementById('player-match-controls').classList.add('hidden');
+                    document.getElementById('player-matched-banner').classList.remove('hidden');
+                    document.getElementById('player-matched-detail').textContent = `คุณจับคู่กับ ${data.partnerName} (${data.pairName})`;
+                    document.getElementById('player-status-pill').innerHTML = '<i class="fa-solid fa-trophy text-amber-400"></i><span class="text-emerald-300">ภารกิจสำเร็จ!</span>';
+                } else {
+                    playSound('wrong');
+                    const input = document.getElementById('input-partner-code');
+                    input.classList.add('animate-shake', 'border-rose-500');
+                    setTimeout(() => input.classList.remove('animate-shake', 'border-rose-500'), 500);
+                    showToast(data.message, 'error');
+                }
+            }
+            else if (data.type === 'GAME_OVER') {
+                if (playerState.timerInterval) clearInterval(playerState.timerInterval);
+                playSound('timeup');
+                document.getElementById('player-match-controls').classList.add('hidden');
+                if (document.getElementById('player-matched-banner').classList.contains('hidden')) {
+                    document.getElementById('player-timeup-banner').classList.remove('hidden');
+                }
+                document.getElementById('player-status-pill').innerHTML = '<i class="fa-solid fa-flag-checkered text-amber-400"></i><span>จบการแข่งขันรอบนี้</span>';
+            }
+            else if (data.type === 'RESET_GAME') {
+                if (playerState.timerInterval) clearInterval(playerState.timerInterval);
+                document.getElementById('player-card-3d').classList.remove('is-flipped');
+                document.getElementById('player-match-controls').classList.add('hidden');
+                document.getElementById('player-matched-banner').classList.add('hidden');
+                document.getElementById('player-timeup-banner').classList.add('hidden');
+                document.getElementById('player-timer-text').classList.add('hidden');
+                document.getElementById('player-timer-bar-wrap').classList.add('hidden');
+                document.getElementById('input-partner-code').value = '';
+                document.getElementById('player-status-pill').innerHTML = '<i class="fa-solid fa-hourglass-half animate-spin"></i><span>รอผู้ควบคุมเกมกดเริ่ม...</span>';
+                showToast('ผู้ควบคุมเริ่มรอบใหม่แล้ว เตรียมตัวให้พร้อม!', 'info');
+            }
+        }
+
+        function runPlayerCountdown(seconds) {
+            const overlay = document.getElementById('countdown-overlay');
+            const numEl = document.getElementById('countdown-number');
+            overlay.classList.remove('hidden');
+
+            let count = seconds;
+            const updateNum = () => {
+                numEl.textContent = count;
+                numEl.classList.remove('animate-countdown');
+                void numEl.offsetWidth; // trigger reflow
+                numEl.classList.add('animate-countdown');
+                playSound('tick');
+            };
+            updateNum();
+
+            const interval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    updateNum();
+                } else {
+                    clearInterval(interval);
+                    overlay.classList.add('hidden');
+                    playSound('go');
+                    revealPlayerCardAndStartTimer();
+                }
+            }, 1000);
+        }
+
+        function revealPlayerCardAndStartTimer() {
+            // พลิกป้าย 3D จากด้านหลัง -> ด้านหน้า!
+            document.getElementById('player-card-3d').classList.add('is-flipped');
+            document.getElementById('player-status-pill').innerHTML = '<i class="fa-solid fa-bolt text-amber-400"></i><span class="text-white">ตามหาคู่ 5ส. ของคุณให้เจอ!</span>';
+            document.getElementById('player-match-controls').classList.remove('hidden');
+            document.getElementById('player-timer-text').classList.remove('hidden');
+            document.getElementById('player-timer-bar-wrap').classList.remove('hidden');
+
+            updatePlayerTimerUI();
+            if (playerState.timerInterval) clearInterval(playerState.timerInterval);
+            playerState.timerInterval = setInterval(() => {
+                playerState.timeLeft--;
+                updatePlayerTimerUI();
+                if (playerState.timeLeft <= 0) {
+                    clearInterval(playerState.timerInterval);
+                }
+            }, 1000);
+        }
+
+        function updatePlayerTimerUI() {
+            const mins = Math.floor(Math.max(0, playerState.timeLeft) / 60).toString().padStart(2, '0');
+            const secs = (Math.max(0, playerState.timeLeft) % 60).toString().padStart(2, '0');
+            document.querySelector('#player-timer-text span').textContent = `${mins}:${secs}`;
+            const pct = Math.max(0, (playerState.timeLeft / playerState.duration) * 100);
+            document.getElementById('player-timer-bar').style.width = `${pct}%`;
+        }
+
+        function handleVerifyMatch(e) {
+            e.preventDefault();
+            const targetCode = document.getElementById('input-partner-code').value.trim();
+            if (!targetCode || !playerState.conn) return;
+            playerState.conn.send({ type: 'VERIFY_MATCH', targetCode });
+        }
+
+        /* ===================================================================
+           LIGHTWEIGHT CONFETTI ANIMATION
+           =================================================================== */
+        function fireConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#0B4F8A', '#0B7A3B', '#E88900', '#632CA6', '#D6336C', '#FACC15'];
+            const particles = Array.from({ length: 80 }, () => ({
+                x: Math.random() * canvas.width,
+                y: -20 - Math.random() * 100,
+                w: 8 + Math.random() * 6,
+                h: 6 + Math.random() * 6,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vx: (Math.random() - 0.5) * 4,
+                vy: 3 + Math.random() * 5,
+                rot: Math.random() * 360,
+                vrot: (Math.random() - 0.5) * 10
+            }));
+
+            let frame = 0;
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                let active = false;
+                particles.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rot += p.vrot;
+                    if (p.y < canvas.height + 20) active = true;
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rot * Math.PI / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+                frame++;
+                if (active && frame < 180) {
+                    requestAnimationFrame(draw);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+            draw();
+        }
+
+        /* ===================================================================
+           INITIALIZATION ON PAGE LOAD (AUTO-JOIN VIA QR CODE ?room=XXXX)
+           =================================================================== */
+        window.addEventListener('DOMContentLoaded', () => {
+            renderAnswerKeyModal();
+            const params = new URLSearchParams(window.location.search);
+            const roomParam = params.get('room');
+            if (roomParam) {
+                enterPlayerMode(roomParam);
+            }
+        });
+    </script>
+</body>
+</html>
