@@ -616,15 +616,6 @@
         </div>
     </div>
 
-    <!-- Modal 3: Built-in Mobile Simulator (For testing on 1 device) -->
-    <div id="modal-simulator" class="hidden fixed inset-0 z-50 bg-[#1E2F12]/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-[#2C431C] text-white rounded-[2.5rem] border-8 border-[#516E32] w-full max-w-[360px] shadow-2xl overflow-hidden flex flex-col">
-            <div class="px-5 py-3 bg-[#223515] flex items-center justify-between border-b border-[#4A652D]">
-                <div class="flex items-center gap-2 text-xs font-bold text-[#F7941D]">
-                    <i class="fa-solid fa-mobile-screen"></i>
-                    <span>จำลองหน้าจอมือถือผู้เล่น</span>
-                </div>
-                <button onclick="closeModal('modal-simulator')" class="text-[#C6DAA9] hover:text-white cursor-pointer">
     <!-- Modal 3: Built-in Mobile Simulator (For testing 10-card board on 1 device) -->
     <div id="modal-simulator" class="hidden fixed inset-0 z-50 bg-[#1E2F12]/75 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-[#2C431C] text-white rounded-[2rem] border-8 border-[#516E32] w-full max-w-[390px] max-h-[92vh] shadow-2xl overflow-hidden flex flex-col">
@@ -1376,6 +1367,7 @@
 
         function confirmBackToLanding() {
             if (hostState.timerInterval) clearInterval(hostState.timerInterval);
+            if (playerState.timerInterval) clearInterval(playerState.timerInterval);
             if (peer) {
                 peer.destroy();
                 peer = null;
@@ -1539,40 +1531,32 @@
                     btn.className = 'dur-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-[#D4E2C4] bg-[#F4F7F0] text-[#2C431C] hover:bg-[#EDF3E6] hover:border-[#72934C] cursor-pointer';
                 }
             });
-        }
+        function generateUniqueCardOrder(usedOrders, prevOrderKey = '') {
+            const baseIds = CARDS_5S.map(c => c.id);
+            let bestOrder = [...baseIds];
 
-        function assignBalancedCards(players) {
-            const count = players.length;
-            const deck = [];
-            const pairCount = Math.floor(count / 2);
-
-            // สุ่มลำดับ 5ส. เพื่อไม่ให้ซ้ำเดิมทุกรอบ
-            const pairOrder = [1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
-
-            for (let i = 0; i < pairCount; i++) {
-                const pId = pairOrder[i % 5];
-                const cardA = CARDS_5S.find(c => c.pairId === pId && c.side === 'A');
-                const cardB = CARDS_5S.find(c => c.pairId === pId && c.side === 'B');
-                deck.push(cardA, cardB);
+            for (let attempt = 0; attempt < 25; attempt++) {
+                const candidate = [...baseIds];
+                // Fisher-Yates shuffle ด้วยตัวสุ่มความแม่นยำสูง
+                for (let i = candidate.length - 1; i > 0; i--) {
+                    let rand = Math.random();
+                    if (window.crypto && window.crypto.getRandomValues) {
+                        const arr = new Uint32Array(1);
+                        window.crypto.getRandomValues(arr);
+                        rand = arr[0] / (0xffffffff + 1);
+                    }
+                    const j = Math.floor(rand * (i + 1));
+                    [candidate[i], candidate[j]] = [candidate[j], candidate[i]];
+                }
+                const key = candidate.join(',');
+                bestOrder = candidate;
+                if (!usedOrders.has(key) && key !== prevOrderKey) {
+                    usedOrders.add(key);
+                    return candidate;
+                }
             }
-
-            // กรณีจำนวนคนเป็นเลขคี่ แจกป้ายเพิ่ม 1 ใบ
-            if (count % 2 === 1) {
-                const extraPair = pairOrder[pairCount % 5];
-                deck.push(CARDS_5S.find(c => c.pairId === extraPair && c.side === 'A'));
-            }
-
-            // Fisher-Yates Shuffle
-            for (let i = deck.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [deck[i], deck[j]] = [deck[j], deck[i]];
-            }
-
-            players.forEach((p, idx) => {
-                p.card = deck[idx];
-                p.matched = false;
-                p.matchedWith = null;
-            });
+            usedOrders.add(bestOrder.join(','));
+            return bestOrder;
         }
 
         function hostStartGame() {
@@ -1587,16 +1571,24 @@
             hostState.leaderboard = [];
             hostState.timeLeft = hostState.duration;
 
+            // สุ่มลำดับป้ายทั้ง 10 ใบแยกให้ผู้เล่นแต่ละคนไม่ให้ตรงกัน และไม่ซ้ำรอบก่อนหน้า
+            const usedOrdersThisRound = new Set();
+
             hostState.players.forEach(p => {
                 p.matchedCount = 0;
                 p.mistakes = 0;
                 p.finished = false;
                 p.finishTime = null;
+
+                const uniqueOrder = generateUniqueCardOrder(usedOrdersThisRound, p.lastCardOrder || '');
+                p.lastCardOrder = uniqueOrder.join(',');
+
                 if (p.conn) {
                     p.conn.send({
                         type: 'START_GAME',
                         duration: hostState.duration,
-                        countdown: 3
+                        countdown: 3,
+                        cardOrder: uniqueOrder
                     });
                 }
             });
@@ -1687,17 +1679,6 @@
             updateHostTimerDisplay();
             updateHostUI();
             showToast('รีเซ็ตเกมเรียบร้อย! ป้ายทั้ง 10 ใบบนมือถือทุกคนพลิกคว่ำแล้ว', 'info');
-        }
-            });
-
-            document.getElementById('host-phase-label').textContent = 'รอผู้เล่นสแกน QR';
-            document.getElementById('host-phase-label').className = 'px-3 py-1 rounded-full text-xs font-bold bg-[#EDF3E6] text-[#3B5423]';
-            document.getElementById('btn-start-game').disabled = false;
-            document.getElementById('btn-start-game').classList.remove('opacity-50', 'cursor-not-allowed');
-
-            updateHostTimerDisplay();
-            updateHostUI();
-            showToast('รีเซ็ตเกมเรียบร้อย! ป้ายบนมือถือทุกคนพลิกกลับด้านหลังแล้ว', 'info');
         }
 
         function updateHostTimerDisplay() {
@@ -2166,7 +2147,15 @@
                 playerState.selectedIndices = [];
                 playerState.matchedCardIds = new Set();
                 playerState.isChecking = false;
-                playerState.boardCards = shuffleCardsDeck();
+
+                // ใช้ลำดับป้ายที่ Host สุ่มเฉพาะบุคคลให้ในรอบนี้ (ไม่ซ้ำกับเพื่อนและไม่ซ้ำรอบเดิม)
+                if (Array.isArray(data.cardOrder) && data.cardOrder.length === CARDS_5S.length) {
+                    playerState.boardCards = data.cardOrder
+                        .map(id => CARDS_5S.find(c => c.id === id))
+                        .filter(Boolean);
+                } else {
+                    playerState.boardCards = shuffleCardsDeck();
+                }
 
                 // รีเรนเดอร์กระดาน 10 ป้ายแบบหันหลังไว้ก่อน แล้วนับถอยหลัง 3-2-1
                 renderPlayerBoard(false);
