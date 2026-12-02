@@ -446,7 +446,7 @@
                         <i class="fa-solid fa-id-badge"></i>
                     </div>
                     <h2 class="text-2xl font-extrabold">เข้าร่วมเกมจับคู่ 5ส.</h2>
-                    <p class="text-sm text-[#5A6D4A] mt-1">กรอกรหัสห้อง 4 หลักและชื่อของคุณเพื่อเข้าสู่กระดาน 10 ป้าย</p>
+                    <p class="text-sm text-[#5A6D4A] mt-1">กรอกรหัสห้อง 4 หลักและรหัสพนักงานเพื่อดึงรายชื่ออัตโนมัติ</p>
                 </div>
 
                 <form onsubmit="handlePlayerJoin(event)" class="flex flex-col gap-4">
@@ -456,10 +456,31 @@
                             class="w-full px-4 py-3 rounded-2xl border-2 border-[#D4E2C4] focus:border-[#72934C] focus:outline-none text-center text-2xl font-black font-mono tracking-[0.3em] bg-[#F8FAF5]">
                     </div>
                     <div>
-                        <label for="input-player-name" class="block text-xs font-bold text-[#4B5E3C] mb-1.5">ชื่อเล่น / แผนกของคุณ</label>
-                        <input id="input-player-name" type="text" maxlength="24" required placeholder="เช่น สมชาย (ผลิต)"
-                            class="w-full px-4 py-3 rounded-2xl border-2 border-[#D4E2C4] focus:border-[#72934C] focus:outline-none text-base font-semibold bg-[#F8FAF5]">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="input-emp-id" class="block text-xs font-bold text-[#4B5E3C]">รหัสพนักงาน</label>
+                            <button type="button" onclick="reloadEmployeeSheet()" class="text-[11px] font-bold text-[#516E32] hover:text-[#F7941D] transition-colors cursor-pointer">
+                                <i class="fa-solid fa-rotate mr-0.5"></i> อัปเดตรายชื่อ
+                            </button>
+                        </div>
+                        <input id="input-emp-id" type="text" maxlength="24" required autocomplete="off"
+                            oninput="handleEmpIdInput(this.value)"
+                            placeholder="กรอกรหัสพนักงานของคุณ"
+                            class="w-full px-4 py-3 rounded-2xl border-2 border-[#D4E2C4] focus:border-[#72934C] focus:outline-none text-center text-xl font-extrabold font-mono tracking-wider bg-[#F8FAF5]">
+
+                        <!-- Live Employee Lookup Preview Box -->
+                        <div id="emp-lookup-preview" class="mt-2.5 p-3 rounded-2xl bg-[#F4F7F0] border border-[#D4E2C4] text-xs text-[#5A6D4A] flex items-center gap-2.5 transition-all">
+                            <i class="fa-solid fa-spinner fa-spin text-[#72934C] text-sm shrink-0"></i>
+                            <span>กำลังเชื่อมต่อฐานข้อมูลรายชื่อพนักงานจาก Google Sheet...</span>
+                        </div>
                     </div>
+
+                    <!-- Fallback Manual Name Input (Shown only if Google Sheet cannot be reached) -->
+                    <div id="fallback-name-wrap" class="hidden">
+                        <label for="input-fallback-name" class="block text-xs font-bold text-amber-800 mb-1.5">ชื่อ-นามสกุล / แผนก (กรอกสำรอง)</label>
+                        <input id="input-fallback-name" type="text" maxlength="32" placeholder="ระบุชื่อพนักงาน"
+                            class="w-full px-4 py-3 rounded-2xl border-2 border-amber-300 focus:border-[#72934C] focus:outline-none text-base font-semibold bg-amber-50/50">
+                    </div>
+
                     <button id="btn-join-submit" type="submit" class="mt-2 w-full py-3.5 rounded-2xl bg-[#F7941D] hover:bg-[#E07E0E] text-white font-extrabold text-base shadow-lg shadow-[#F7941D]/30 transition-all cursor-pointer">
                         <i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม
                     </button>
@@ -676,6 +697,7 @@
            =================================================================== */
         const IMAGE_EXT = '.png'; // เปลี่ยนเป็น '.jpg' ได้หากรูปภาพของคุณเป็นไฟล์ JPG
         const MAX_PLAYERS = 10;   // จำกัดจำนวนผู้เล่นสูงสุดต่อห้อง (10 คน)
+        const GOOGLE_SHEET_ID = '163RszY_6sDDQXxWiPlkw7g5HCj_U4N49H7CMCmzWPEw';
 
         const PAIR_NAMES = {
             1: '1. สะสาง (Seiri)',
@@ -762,7 +784,9 @@
 
         const playerState = {
             roomCode: '',
+            empId: '',
             name: '',
+            lookedUpEmployee: null,
             conn: null,
             wasKicked: false,
             phase: 'JOIN', // JOIN | WAITING | PLAYING | FINISHED
@@ -778,6 +802,13 @@
             timerInterval: null
         };
 
+        const employeeStore = {
+            status: 'idle', // idle | loading | ready | error
+            map: new Map(),
+            totalCount: 0,
+            loadPromise: null
+        };
+
         const simState = {
             flipped: false,
             cards: [],
@@ -787,21 +818,281 @@
         };
 
         /* ===================================================================
-           3. AUDIO ENGINE (TONE.JS)
+           2.5 GOOGLE SHEET EMPLOYEE DIRECTORY LOADER
            =================================================================== */
+        function normalizeEmpKey(rawId) {
+            return String(rawId || '').trim().toUpperCase();
+        }
+
+        function loadEmployeeSheet(forceReload = false) {
+            if (employeeStore.status === 'ready' && !forceReload) {
+                return Promise.resolve(employeeStore.map);
+            }
+            if (employeeStore.loadPromise && !forceReload) {
+                return employeeStore.loadPromise;
+            }
+
+            employeeStore.status = 'loading';
+            updateEmpLookupPreview(document.getElementById('input-emp-id')?.value || '');
+
+            employeeStore.loadPromise = new Promise((resolve) => {
+                const callbackName = `onGoogleSheetEmpLoaded_${Date.now()}`;
+                const script = document.createElement('script');
+                let settled = false;
+
+                const cleanup = () => {
+                    delete window[callbackName];
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                };
+
+                const timeoutId = setTimeout(() => {
+                    if (settled) return;
+                    settled = true;
+                    cleanup();
+                    employeeStore.status = 'error';
+                    employeeStore.loadPromise = null;
+                    updateEmpLookupPreview(document.getElementById('input-emp-id')?.value || '');
+                    resolve(null);
+                }, 8000);
+
+                window[callbackName] = (response) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timeoutId);
+                    cleanup();
+
+                    try {
+                        if (!response || response.status !== 'ok' || !response.table) {
+                            throw new Error('Invalid Google Sheet response');
+                        }
+                        parseGoogleSheetTable(response.table);
+                        employeeStore.status = 'ready';
+                        employeeStore.loadPromise = null;
+                        updateEmpLookupPreview(document.getElementById('input-emp-id')?.value || '');
+                        resolve(employeeStore.map);
+                    } catch (err) {
+                        console.warn('Google Sheet parse error:', err);
+                        employeeStore.status = 'error';
+                        employeeStore.loadPromise = null;
+                        updateEmpLookupPreview(document.getElementById('input-emp-id')?.value || '');
+                        resolve(null);
+                    }
+                };
+
+                script.onerror = () => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timeoutId);
+                    cleanup();
+                    employeeStore.status = 'error';
+                    employeeStore.loadPromise = null;
+                    updateEmpLookupPreview(document.getElementById('input-emp-id')?.value || '');
+                    resolve(null);
+                };
+
+                script.src = `https://docs.google.com/spreadsheets/d/${GOOGLE_SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${callbackName}&_=${Date.now()}`;
+                document.head.appendChild(script);
+            });
+
+            return employeeStore.loadPromise;
+        }
+
+        function parseGoogleSheetTable(table) {
+            const cols = Array.isArray(table.cols) ? table.cols : [];
+            const rawRows = Array.isArray(table.rows) ? table.rows : [];
+
+            const extractRowStrings = (row) => {
+                const cells = Array.isArray(row?.c) ? row.c : [];
+                return cells.map(cell => {
+                    if (!cell) return '';
+                    if (cell.v !== null && cell.v !== undefined) return String(cell.v).trim();
+                    if (cell.f !== null && cell.f !== undefined) return String(cell.f).trim();
+                    return '';
+                });
+            };
+
+            const extractRowFormatted = (row) => {
+                const cells = Array.isArray(row?.c) ? row.c : [];
+                return cells.map(cell => {
+                    if (!cell) return '';
+                    if (cell.f !== null && cell.f !== undefined) return String(cell.f).trim();
+                    if (cell.v !== null && cell.v !== undefined) return String(cell.v).trim();
+                    return '';
+                });
+            };
+
+            let headers = cols.map(c => String(c?.label || '').trim());
+            let dataStartIndex = 0;
+
+            const hasColLabels = headers.some(h => h.length > 0);
+            if (!hasColLabels && rawRows.length > 0) {
+                const firstRow = extractRowStrings(rawRows[0]);
+                const looksLikeHeader = firstRow.some(cell => /รหัส|id|emp|code|ชื่อ|name|แผนก|dept|ฝ่าย/i.test(cell));
+                if (looksLikeHeader) {
+                    headers = firstRow;
+                    dataStartIndex = 1;
+                }
+            }
+
+            let idIdx = headers.findIndex(h => /รหัส|id|emp|code|no/i.test(h));
+            let nameIdx = headers.findIndex(h => (/ชื่อ|name|พนักงาน/i.test(h)) && !/เล่น|nick/i.test(h));
+            let nickIdx = headers.findIndex(h => /เล่น|nick/i.test(h));
+            let deptIdx = headers.findIndex(h => /แผนก|ฝ่าย|dept|สังกัด|ส่วน|section/i.test(h));
+
+            if (idIdx === -1) idIdx = 0;
+            if (nameIdx === -1) nameIdx = (idIdx === 0 ? 1 : 0);
+
+            const newMap = new Map();
+            let count = 0;
+
+            for (let i = dataStartIndex; i < rawRows.length; i++) {
+                const vals = extractRowStrings(rawRows[i]);
+                const fmts = extractRowFormatted(rawRows[i]);
+
+                const rawId = vals[idIdx] || fmts[idIdx] || '';
+                const fmtId = fmts[idIdx] || rawId;
+                const fullName = (vals[nameIdx] || '').trim();
+                const nickname = nickIdx >= 0 ? (vals[nickIdx] || '').trim() : '';
+                const dept = deptIdx >= 0 ? (vals[deptIdx] || '').trim() : '';
+
+                if (!rawId || !fullName) continue;
+
+                let displayName = fullName;
+                if (dept) {
+                    displayName = `${fullName} (${dept})`;
+                } else if (nickname) {
+                    displayName = `${fullName} (${nickname})`;
+                }
+
+                const empRecord = {
+                    empId: fmtId || rawId,
+                    fullName,
+                    nickname,
+                    dept,
+                    displayName
+                };
+
+                const key1 = normalizeEmpKey(rawId);
+                const key2 = normalizeEmpKey(fmtId);
+                newMap.set(key1, empRecord);
+                if (key2) newMap.set(key2, empRecord);
+
+                // รองรับกรณีรหัสเป็นตัวเลขที่มีเลข 0 นำหน้า เช่น 00123 -> 123
+                const stripped = key1.replace(/^0+/, '');
+                if (stripped && !newMap.has(stripped)) {
+                    newMap.set(stripped, empRecord);
+                }
+
+                count++;
+            }
+
+            employeeStore.map = newMap;
+            employeeStore.totalCount = count;
+        }
+
+        function lookupEmployeeById(inputId) {
+            const key = normalizeEmpKey(inputId);
+            if (!key) return null;
+            if (employeeStore.map.has(key)) return employeeStore.map.get(key);
+            const stripped = key.replace(/^0+/, '');
+            if (stripped && employeeStore.map.has(stripped)) return employeeStore.map.get(stripped);
+            return null;
+        }
+
+        function handleEmpIdInput(value) {
+            updateEmpLookupPreview(value);
+        }
+
+        function reloadEmployeeSheet() {
+            showToast('กำลังโหลดรายชื่อพนักงานล่าสุดจาก Google Sheet...', 'info');
+            loadEmployeeSheet(true).then((map) => {
+                if (map) {
+                    showToast(`อัปเดตข้อมูลสำเร็จ (${employeeStore.totalCount} รายชื่อ)`, 'success');
+                } else {
+                    showToast('ไม่สามารถดึงข้อมูลจาก Google Sheet ได้ กรุณาตรวจสอบสิทธิ์การแชร์ไฟล์', 'warning');
+                }
+            });
+        }
+
+        function updateEmpLookupPreview(rawVal) {
+            const previewEl = document.getElementById('emp-lookup-preview');
+            const fallbackWrap = document.getElementById('fallback-name-wrap');
+            if (!previewEl) return;
+
+            const trimmed = String(rawVal || '').trim();
+
+            if (employeeStore.status === 'error') {
+                playerState.lookedUpEmployee = null;
+                if (fallbackWrap) fallbackWrap.classList.remove('hidden');
+                previewEl.className = 'mt-2.5 p-3 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2.5';
+                previewEl.innerHTML = `
+                    <i class="fa-solid fa-triangle-exclamation text-amber-600 text-sm shrink-0"></i>
+                    <span>ไม่สามารถเข้าถึง Google Sheet อัตโนมัติได้ (กรุณาตั้งค่าแชร์เป็น "ทุกคนที่มีลิงก์") หรือกรอกชื่อสำรองด้านล่าง</span>
+                `;
+                return;
+            }
+
+            if (fallbackWrap) fallbackWrap.classList.add('hidden');
+
+            if (employeeStore.status === 'loading' || employeeStore.status === 'idle') {
+                playerState.lookedUpEmployee = null;
+                previewEl.className = 'mt-2.5 p-3 rounded-2xl bg-[#F4F7F0] border border-[#D4E2C4] text-xs text-[#5A6D4A] flex items-center gap-2.5';
+                previewEl.innerHTML = `
+                    <i class="fa-solid fa-spinner fa-spin text-[#72934C] text-sm shrink-0"></i>
+                    <span>กำลังโหลดรายชื่อพนักงานจาก Google Sheet...</span>
+                `;
+                return;
+            }
+
+            if (!trimmed) {
+                playerState.lookedUpEmployee = null;
+                previewEl.className = 'mt-2.5 p-3 rounded-2xl bg-[#F4F7F0] border border-[#D4E2C4] text-xs text-[#5A6D4A] flex items-center gap-2.5';
+                previewEl.innerHTML = `
+                    <i class="fa-solid fa-database text-[#72934C] text-sm shrink-0"></i>
+                    <span>พร้อมค้นหารายชื่ออัตโนมัติ (โหลดแล้ว ${employeeStore.totalCount} รายชื่อ)</span>
+                `;
+                return;
+            }
+
+            const found = lookupEmployeeById(trimmed);
+            if (found) {
+                playerState.lookedUpEmployee = found;
+                previewEl.className = 'mt-2.5 p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-950 flex items-center gap-3 shadow-xs';
+                previewEl.innerHTML = `
+                    <div class="w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-user-check"></i>
+                    </div>
+                    <div class="min-w-0 text-left">
+                        <div class="text-[11px] font-bold text-emerald-700">พบข้อมูลพนักงาน (รหัส ${found.empId})</div>
+                        <div class="text-sm font-extrabold text-emerald-950 truncate">${found.displayName}</div>
+                    </div>
+                `;
+            } else {
+                playerState.lookedUpEmployee = null;
+                previewEl.className = 'mt-2.5 p-3 rounded-2xl bg-rose-50 border border-rose-300 text-xs text-rose-800 flex items-center gap-2.5';
+                previewEl.innerHTML = `
+                    <i class="fa-solid fa-circle-xmark text-rose-500 text-sm shrink-0"></i>
+                    <span>ไม่พบรหัสพนักงาน <strong>"${trimmed}"</strong> ในระบบ กรุณาตรวจสอบอีกครั้ง</span>
+                `;
+            }
+        }
+
         function initAudio() {
             try {
                 if (typeof Tone !== 'undefined') {
-                    if (Tone.context.state !== 'running') {
+                    if (Tone.context && Tone.context.state !== 'running') {
                         Tone.start();
                     }
                     if (!synth) {
-                        synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        synth = new Tone.PolySynth(Tone.Synth, {
+                            oscillator: { type: 'triangle' },
+                            envelope: { attack: 0.01, decay: 0.1, sustain: 0.1, release: 0.25 }
+                        }).toDestination();
                         synth.volume.value = -8;
                     }
                 }
-            } catch (err) {
-                console.warn('Audio init skipped:', err);
+            } catch (e) {
+                // Ignore audio context restrictions
             }
         }
 
@@ -1613,10 +1904,11 @@
                     conn.send({ type: 'ROOM_FULL', max: MAX_PLAYERS });
                     return;
                 }
-
-                const cleanName = (data.name || 'พนักงาน').trim().slice(0, 24);
+                const cleanName = (data.name || 'พนักงาน').trim().slice(0, 48);
+                const cleanEmpId = (data.empId || '').trim().slice(0, 24);
                 const playerObj = {
                     id: conn.peer,
+                    empId: cleanEmpId,
                     name: cleanName,
                     conn: conn,
                     isSim: false,
@@ -1971,7 +2263,10 @@
                                     <span class="w-2 h-2 rounded-full ${p.isSim ? 'bg-amber-400' : 'bg-emerald-500'} shrink-0"></span>
                                     <span class="truncate">${p.name}</span>
                                 </div>
-                                <div class="mt-1">${statusBadge}</div>
+                                <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                    ${p.empId ? `<span class="text-[10px] font-mono font-bold text-[#5A6D4A] bg-white px-1.5 py-0.5 rounded border border-[#D4E2C4]">#${p.empId}</span>` : ''}
+                                    ${statusBadge}
+                                </div>
                             </div>
                             <button onclick="removePlayerById('${p.id}')" title="ลบผู้เล่นคนนี้" class="absolute top-2 right-2 w-6 h-6 rounded-lg bg-white hover:bg-rose-100 text-slate-400 hover:text-rose-600 border border-slate-200 flex items-center justify-center text-xs transition-colors cursor-pointer">
                                 <i class="fa-solid fa-xmark"></i>
@@ -2025,7 +2320,10 @@
                         <div class="flex items-center gap-3 min-w-0">
                             ${rankBadge}
                             <div class="min-w-0">
-                                <div class="text-sm font-extrabold text-[#2C431C] truncate">${p.name}</div>
+                                <div class="text-sm font-extrabold text-[#2C431C] truncate">
+                                    ${p.name}
+                                    ${p.empId ? `<span class="ml-1 text-xs font-mono font-bold text-[#5A6D4A]">[#${p.empId}]</span>` : ''}
+                                </div>
                                 <div class="text-xs flex items-center gap-2">
                                     ${statusText}
                                     ${p.mistakes > 0 ? `<span class="text-rose-500">• พลาด ${p.mistakes} ครั้ง</span>` : ''}
@@ -2045,6 +2343,7 @@
            =================================================================== */
         function enterPlayerMode(prefillRoom = '') {
             initAudio();
+            loadEmployeeSheet();
             showView('view-player');
             document.getElementById('player-screen-join').classList.remove('hidden');
             document.getElementById('player-screen-game').classList.add('hidden');
@@ -2055,28 +2354,61 @@
             }
         }
 
-        function handlePlayerJoin(e) {
+        async function handlePlayerJoin(e) {
             e.preventDefault();
             initAudio();
 
             const roomCode = document.getElementById('input-room-code').value.trim();
-            const playerName = document.getElementById('input-player-name').value.trim();
+            const empIdInput = document.getElementById('input-emp-id').value.trim();
 
             if (roomCode.length !== 4) {
                 showToast('กรุณากรอกรหัสห้อง 4 หลักให้ครบถ้วน', 'warning');
                 return;
             }
-            if (!playerName) {
-                showToast('กรุณากรอกชื่อเล่นหรือแผนกของคุณ', 'warning');
+            if (!empIdInput) {
+                showToast('กรุณากรอกรหัสพนักงานของคุณ', 'warning');
                 return;
             }
 
             const submitBtn = document.getElementById('btn-join-submit');
             submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> กำลังตรวจสอบรหัสพนักงาน...';
+
+            if (employeeStore.status !== 'ready' && employeeStore.status !== 'error') {
+                await loadEmployeeSheet();
+            }
+
+            let resolvedEmpId = empIdInput;
+            let resolvedName = '';
+
+            if (employeeStore.status === 'ready') {
+                const foundEmp = lookupEmployeeById(empIdInput);
+                if (!foundEmp) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม';
+                    showToast(`ไม่พบรหัสพนักงาน "${empIdInput}" ใน Google Sheet กรุณาตรวจสอบอีกครั้ง`, 'error');
+                    document.getElementById('input-emp-id').focus();
+                    return;
+                }
+                resolvedEmpId = foundEmp.empId;
+                resolvedName = foundEmp.displayName;
+            } else {
+                const fallbackName = document.getElementById('input-fallback-name')?.value.trim() || '';
+                if (!fallbackName) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม';
+                    showToast('กรุณากรอกชื่อพนักงานในช่องสำรองด้านล่าง', 'warning');
+                    document.getElementById('input-fallback-name')?.focus();
+                    return;
+                }
+                resolvedName = fallbackName;
+            }
+
             submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> กำลังเชื่อมต่อห้อง...';
 
             playerState.roomCode = roomCode;
-            playerState.name = playerName;
+            playerState.empId = resolvedEmpId;
+            playerState.name = resolvedName;
             playerState.wasKicked = false;
 
             if (peer) {
@@ -2103,7 +2435,7 @@
                         clearTimeout(timeout);
                         submitBtn.disabled = false;
                         submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม';
-                        conn.send({ type: 'JOIN', name: playerName });
+                        conn.send({ type: 'JOIN', empId: resolvedEmpId, name: resolvedName });
                     });
 
                     conn.on('data', (data) => handlePlayerReceiveData(data));
@@ -2542,6 +2874,7 @@
            =================================================================== */
         window.addEventListener('DOMContentLoaded', () => {
             renderAnswerKeyModal();
+            loadEmployeeSheet();
             const params = new URLSearchParams(window.location.search);
             const roomParam = params.get('room');
             if (roomParam) {
