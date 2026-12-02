@@ -747,273 +747,91 @@
                 iceCandidatePoolSize: 10
             }
         };
-// ... existing code ... -->
-        function initHostPeer() {
-            hostState.roomCode = Math.floor(1000 + Math.random() * 9000).toString();
-            const peerId = `5s-match-room-${hostState.roomCode}`;
 
-            document.getElementById('header-room-code').textContent = hostState.roomCode;
-            document.getElementById('qr-room-code').textContent = hostState.roomCode;
-            generateHostQRCode(hostState.roomCode);
+        const PAIR_NAMES = {
+            1: '1. สะสาง (SEIRI)',
+            2: '2. สะดวก (SEITON)',
+            3: '3. สะอาด (SEISO)',
+            4: '4. สุขลักษณะ (SEIKETSU)',
+            5: '5. สร้างนิสัย (SHITSUKE)'
+        };
 
-            try {
-                peer = new Peer(peerId, PEER_ICE_CONFIG);
-
-                peer.on('open', () => {
-                    const badge = document.getElementById('host-status-badge');
-                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
-                    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> พร้อมรับผู้เล่น (Online)';
-                });
-
-                peer.on('disconnected', () => {
-                    if (peer && !peer.destroyed) {
-                        peer.reconnect();
-                    }
-                });
-
-                peer.on('connection', (conn) => {
-                    conn.on('data', (data) => handleHostReceiveData(conn, data));
-                    conn.on('close', () => {
-                        hostState.players = hostState.players.filter(p => p.id !== conn.peer);
-                        updateHostUI();
-                    });
-                    conn.on('error', (err) => {
-                        console.warn('Host client conn error:', err);
-                    });
-                });
-
-                peer.on('error', (err) => {
-                    console.warn('PeerJS Host error:', err);
-                    const badge = document.getElementById('host-status-badge');
-                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
-                    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> โหมดจำลอง/ออฟไลน์';
-                });
-            } catch (e) {
-                console.warn('PeerJS init failed:', e);
+        const CARDS_5S = [
+            // คู่ที่ 1: สะสาง (images1.png คู่กับ images2.png)
+            {
+                id: '1A', pairId: 1, side: 'A',
+                img: `images1${IMAGE_EXT}`,
+                num: '1', title: 'สะสาง', subtitle: '(SEIRI)',
+                desc: 'แยกของที่จำเป็น ออกจากของที่ไม่จำเป็น ทิ้งหรือจัดเก็บของที่ไม่ใช้',
+                color: '#0B4F8A', bgLight: '#EFF6FF', borderLight: '#BFDBFE'
+            },
+            {
+                id: '1B', pairId: 1, side: 'B',
+                img: `images2${IMAGE_EXT}`,
+                label: 'ภาพ: กล่องสิ่งของไม่จำเป็น',
+                svgType: 'box',
+                color: '#0B4F8A', bgLight: '#EFF6FF', borderLight: '#BFDBFE'
+            },
+            // คู่ที่ 2: สะดวก (images3.png คู่กับ images4.png)
+            {
+                id: '2A', pairId: 2, side: 'A',
+                img: `images3${IMAGE_EXT}`,
+                num: '2', title: 'สะดวก', subtitle: '(SEITON)',
+                desc: 'จัดวางของให้เป็นระเบียบ ง่ายต่อการหยิบใช้ ติดป้ายชื่อ ตำแหน่งชัดเจน',
+                color: '#0B7A3B', bgLight: '#ECFDF5', borderLight: '#A7F3D0'
+            },
+            {
+                id: '2B', pairId: 2, side: 'B',
+                img: `images4${IMAGE_EXT}`,
+                label: 'ภาพ: ชั้นวางแฟ้มเป็นระเบียบ',
+                svgType: 'binders',
+                color: '#0B7A3B', bgLight: '#ECFDF5', borderLight: '#A7F3D0'
+            },
+            // คู่ที่ 3: สะอาด (images5.png คู่กับ images6.png)
+            {
+                id: '3A', pairId: 3, side: 'A',
+                img: `images5${IMAGE_EXT}`,
+                num: '3', title: 'สะอาด', subtitle: '(SEISO)',
+                desc: 'ทำความสะอาดพื้นที่ อุปกรณ์ และเครื่องใช้ อย่างสม่ำเสมอ',
+                color: '#E88900', bgLight: '#FFFBEB', borderLight: '#FDE68A'
+            },
+            {
+                id: '3B', pairId: 3, side: 'B',
+                img: `images6${IMAGE_EXT}`,
+                label: 'ภาพ: สเปรย์และผ้าทำความสะอาด',
+                svgType: 'spray',
+                color: '#E88900', bgLight: '#FFFBEB', borderLight: '#FDE68A'
+            },
+            // คู่ที่ 4: สุขลักษณะ (images7.png คู่กับ images8.png)
+            {
+                id: '4A', pairId: 4, side: 'A',
+                img: `images7${IMAGE_EXT}`,
+                num: '4', title: 'สุขลักษณะ', subtitle: '(SEIKETSU)',
+                desc: 'รักษาความสะอาด จัดระเบียบอย่างต่อเนื่อง ถูกสุขลักษณะ',
+                color: '#632CA6', bgLight: '#F5F3FF', borderLight: '#DDD6FE'
+            },
+            {
+                id: '4B', pairId: 4, side: 'B',
+                img: `images8${IMAGE_EXT}`,
+                label: 'ภาพ: โต๊ะคอมพิวเตอร์สะอาดเรียบร้อย',
+                svgType: 'desk',
+                color: '#632CA6', bgLight: '#F5F3FF', borderLight: '#DDD6FE'
+            },
+            // คู่ที่ 5: สร้างนิสัย (images9.png คู่กับ images10.png)
+            {
+                id: '5A', pairId: 5, side: 'A',
+                img: `images9${IMAGE_EXT}`,
+                num: '5', title: 'สร้างนิสัย', subtitle: '(SHITSUKE)',
+                desc: 'ปฏิบัติอย่างต่อเนื่อง จนเป็นนิสัยที่ดีของทุกคน ในองค์กร',
+                color: '#D6336C', bgLight: '#FDF2F8', borderLight: '#FBCFE8'
+            },
+            {
+                id: '5B', pairId: 5, side: 'B',
+                img: `images10${IMAGE_EXT}`,
+                label: 'ภาพ: เช็คลิสต์ นาฬิกา และพนักงาน',
+                svgType: 'habit',
+                color: '#D6336C', bgLight: '#FDF2F8', borderLight: '#FBCFE8'
             }
-
-            updateHostTimerDisplay();
-            updateHostUI();
-        }
-// ... existing code ... -->
-        /* ===================================================================
-           7. PLAYER MOBILE LOGIC
-           =================================================================== */
-        function scrollInputAboveKeyboard(el) {
-            if (!el) return;
-            setTimeout(() => {
-                try {
-                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                } catch (e) {
-                    // Ignore
-                }
-            }, 220);
-        }
-
-        function toggleRoomCodeEdit(showInput) {
-            const banner = document.getElementById('scanned-room-banner');
-            const inputWrap = document.getElementById('room-code-input-wrap');
-            const roomInput = document.getElementById('input-room-code');
-            if (!banner || !inputWrap) return;
-
-            if (showInput) {
-                banner.classList.add('hidden');
-                banner.classList.remove('flex');
-                inputWrap.classList.remove('hidden');
-                if (roomInput) {
-                    roomInput.focus();
-                    scrollInputAboveKeyboard(roomInput);
-                }
-            } else {
-                banner.classList.remove('hidden');
-                banner.classList.add('flex');
-                inputWrap.classList.add('hidden');
-            }
-        }
-
-        function enterPlayerMode(prefillRoom = '') {
-            initAudio();
-            loadEmployeeSheet();
-            showView('view-player');
-            document.getElementById('player-screen-join').classList.remove('hidden');
-            document.getElementById('player-screen-game').classList.add('hidden');
-            document.getElementById('player-header-badge').classList.add('hidden');
-
-            const cleanRoom = String(prefillRoom || '').replace(/\D/g, '').slice(0, 4);
-            if (cleanRoom.length === 4) {
-                document.getElementById('input-room-code').value = cleanRoom;
-                const labelEl = document.getElementById('scanned-room-label');
-                if (labelEl) labelEl.textContent = cleanRoom;
-                toggleRoomCodeEdit(false);
-            } else {
-                toggleRoomCodeEdit(true);
-            }
-        }
-
-        function connectPlayerToHostWithRetry(roomCode, empId, playerName, submitBtn) {
-            const maxAttempts = 3;
-            let attempt = 0;
-            let finished = false;
-
-            const resetSubmitButton = () => {
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม';
-            };
-
-            const tryAttempt = () => {
-                if (finished) return;
-                attempt++;
-                submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> กำลังเชื่อมต่อห้อง${attempt > 1 ? ` (ครั้งที่ ${attempt}/${maxAttempts})` : '...'}`;
-
-                if (peer) {
-                    try { peer.destroy(); } catch (e) {}
-                    peer = null;
-                }
-
-                try {
-                    peer = new Peer(PEER_ICE_CONFIG);
-                } catch (err) {
-                    finished = true;
-                    resetSubmitButton();
-                    showToast('เบราว์เซอร์ไม่รองรับการเชื่อมต่อห้อง กรุณาเปิดผ่าน Safari หรือ Chrome', 'error');
-                    return;
-                }
-
-                let attemptHandled = false;
-                const attemptTimer = setTimeout(() => {
-                    if (finished || attemptHandled) return;
-                    attemptHandled = true;
-                    if (attempt < maxAttempts) {
-                        tryAttempt();
-                    } else {
-                        finished = true;
-                        if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
-                        resetSubmitButton();
-                        showToast('เชื่อมต่อห้องไม่สำเร็จ (5G/Wi-Fi) กรุณาตรวจสอบรหัสห้องบนจอใหญ่แล้วกดเข้าห้องอีกครั้ง', 'error');
-                    }
-                }, 4800);
-
-                peer.on('open', () => {
-                    if (finished || attemptHandled) return;
-                    const hostPeerId = `5s-match-room-${roomCode}`;
-                    const conn = peer.connect(hostPeerId, { reliable: true, serialization: 'json' });
-                    playerState.conn = conn;
-
-                    conn.on('open', () => {
-                        if (finished) return;
-                        finished = true;
-                        attemptHandled = true;
-                        clearTimeout(attemptTimer);
-                        resetSubmitButton();
-                        conn.send({ type: 'JOIN', empId: empId, name: playerName });
-                    });
-
-                    conn.on('data', (data) => handlePlayerReceiveData(data));
-
-                    conn.on('close', () => {
-                        const statusEl = document.getElementById('player-connection-status');
-                        statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span><span>หลุดการเชื่อมต่อกับห้อง</span>';
-                        if (!playerState.wasKicked && finished) {
-                            showToast('การเชื่อมต่อกับห้องถูกตัดขาด', 'warning');
-                        }
-                    });
-
-                    conn.on('error', (err) => {
-                        console.warn('Player conn error:', err);
-                    });
-                });
-
-                peer.on('error', (err) => {
-                    console.warn('Player PeerJS error:', err?.type, err);
-                    if (finished || attemptHandled) return;
-
-                    if (err && err.type === 'peer-unavailable') {
-                        finished = true;
-                        attemptHandled = true;
-                        clearTimeout(attemptTimer);
-                        resetSubmitButton();
-                        showToast(`ไม่พบห้องรหัส "${roomCode}" กรุณาตรวจสอบรหัสห้องล่าสุดบนจอใหญ่`, 'error');
-                        return;
-                    }
-
-                    attemptHandled = true;
-                    clearTimeout(attemptTimer);
-                    if (attempt < maxAttempts) {
-                        setTimeout(tryAttempt, 500);
-                    } else {
-                        finished = true;
-                        resetSubmitButton();
-                        showToast('ไม่สามารถเชื่อมต่อห้องได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', 'error');
-                    }
-                });
-            };
-
-            tryAttempt();
-        }
-
-        async function handlePlayerJoin(e) {
-            e.preventDefault();
-            initAudio();
-
-            // ซ่อนแป้นพิมพ์มือถือทันทีเมื่อกดเข้าสู่ห้อง
-            if (document.activeElement && typeof document.activeElement.blur === 'function') {
-                document.activeElement.blur();
-            }
-
-            const roomCode = document.getElementById('input-room-code').value.trim();
-            const empIdInput = document.getElementById('input-emp-id').value.trim();
-
-            if (roomCode.length !== 4) {
-                toggleRoomCodeEdit(true);
-                showToast('กรุณากรอกรหัสห้อง 4 หลักให้ครบถ้วน', 'warning');
-                return;
-            }
-            if (!empIdInput) {
-                showToast('กรุณากรอกรหัสพนักงานของคุณ', 'warning');
-                return;
-            }
-
-            const submitBtn = document.getElementById('btn-join-submit');
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> กำลังตรวจสอบรหัสพนักงาน...';
-
-            if (employeeStore.status !== 'ready' && employeeStore.status !== 'error') {
-                await loadEmployeeSheet();
-            }
-
-            let resolvedEmpId = empIdInput;
-            let resolvedName = '';
-
-            if (employeeStore.status === 'ready') {
-                const foundEmp = lookupEmployeeById(empIdInput);
-                if (!foundEmp) {
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม';
-                    showToast(`ไม่พบรหัสพนักงาน "${empIdInput}" ใน Google Sheet กรุณาตรวจสอบอีกครั้ง`, 'error');
-                    document.getElementById('input-emp-id').focus();
-                    return;
-                }
-                resolvedEmpId = foundEmp.empId;
-                resolvedName = foundEmp.displayName;
-            } else {
-                const fallbackName = document.getElementById('input-fallback-name')?.value.trim() || '';
-                if (!fallbackName) {
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม';
-                    showToast('กรุณากรอกชื่อพนักงานในช่องสำรองด้านล่าง', 'warning');
-                    document.getElementById('input-fallback-name')?.focus();
-                    return;
-                }
-                resolvedName = fallbackName;
-            }
-
-            playerState.roomCode = roomCode;
-            playerState.empId = resolvedEmpId;
-            playerState.name = resolvedName;
-            playerState.wasKicked = false;
-
-            connectPlayerToHostWithRetry(roomCode, resolvedEmpId, resolvedName, submitBtn);
-        }
         ];
 
         /* ===================================================================
@@ -1070,7 +888,7 @@
         };
 
         /* ===================================================================
-           2.5 GOOGLE SHEET EMPLOYEE DIRECTORY LOADER
+           3. GOOGLE SHEET EMPLOYEE DIRECTORY LOADER
            =================================================================== */
         function normalizeEmpKey(rawId) {
             return String(rawId || '').trim().toUpperCase();
@@ -1229,7 +1047,6 @@
                 newMap.set(key1, empRecord);
                 if (key2) newMap.set(key2, empRecord);
 
-                // รองรับกรณีรหัสเป็นตัวเลขที่มีเลข 0 นำหน้า เช่น 00123 -> 123
                 const stripped = key1.replace(/^0+/, '');
                 if (stripped && !newMap.has(stripped)) {
                     newMap.set(stripped, empRecord);
@@ -1276,10 +1093,10 @@
             if (employeeStore.status === 'error') {
                 playerState.lookedUpEmployee = null;
                 if (fallbackWrap) fallbackWrap.classList.remove('hidden');
-                previewEl.className = 'mt-2.5 p-3 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2.5';
+                previewEl.className = 'mt-2 p-2.5 sm:p-3 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2.5';
                 previewEl.innerHTML = `
                     <i class="fa-solid fa-triangle-exclamation text-amber-600 text-sm shrink-0"></i>
-                    <span>ไม่สามารถเข้าถึง Google Sheet อัตโนมัติได้ (กรุณาตั้งค่าแชร์เป็น "ทุกคนที่มีลิงก์") หรือกรอกชื่อสำรองด้านล่าง</span>
+                    <span>ไม่สามารถเข้าถึง Google Sheet อัตโนมัติได้ หรือกรอกชื่อสำรองด้านล่าง</span>
                 `;
                 return;
             }
@@ -1288,7 +1105,7 @@
 
             if (employeeStore.status === 'loading' || employeeStore.status === 'idle') {
                 playerState.lookedUpEmployee = null;
-                previewEl.className = 'mt-2.5 p-3 rounded-2xl bg-[#F4F7F0] border border-[#D4E2C4] text-xs text-[#5A6D4A] flex items-center gap-2.5';
+                previewEl.className = 'mt-2 p-2.5 sm:p-3 rounded-2xl bg-[#F4F7F0] border border-[#D4E2C4] text-xs text-[#5A6D4A] flex items-center gap-2.5';
                 previewEl.innerHTML = `
                     <i class="fa-solid fa-spinner fa-spin text-[#72934C] text-sm shrink-0"></i>
                     <span>กำลังโหลดรายชื่อพนักงานจาก Google Sheet...</span>
@@ -1298,7 +1115,7 @@
 
             if (!trimmed) {
                 playerState.lookedUpEmployee = null;
-                previewEl.className = 'mt-2.5 p-3 rounded-2xl bg-[#F4F7F0] border border-[#D4E2C4] text-xs text-[#5A6D4A] flex items-center gap-2.5';
+                previewEl.className = 'mt-2 p-2.5 sm:p-3 rounded-2xl bg-[#F4F7F0] border border-[#D4E2C4] text-xs text-[#5A6D4A] flex items-center gap-2.5';
                 previewEl.innerHTML = `
                     <i class="fa-solid fa-database text-[#72934C] text-sm shrink-0"></i>
                     <span>พร้อมค้นหารายชื่ออัตโนมัติ (โหลดแล้ว ${employeeStore.totalCount} รายชื่อ)</span>
@@ -1309,7 +1126,7 @@
             const found = lookupEmployeeById(trimmed);
             if (found) {
                 playerState.lookedUpEmployee = found;
-                previewEl.className = 'mt-2.5 p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-950 flex items-center gap-3 shadow-xs';
+                previewEl.className = 'mt-2 p-3 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-950 flex items-center gap-3 shadow-xs';
                 previewEl.innerHTML = `
                     <div class="w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-user-check"></i>
@@ -1321,7 +1138,7 @@
                 `;
             } else {
                 playerState.lookedUpEmployee = null;
-                previewEl.className = 'mt-2.5 p-3 rounded-2xl bg-rose-50 border border-rose-300 text-xs text-rose-800 flex items-center gap-2.5';
+                previewEl.className = 'mt-2 p-2.5 sm:p-3 rounded-2xl bg-rose-50 border border-rose-300 text-xs text-rose-800 flex items-center gap-2.5';
                 previewEl.innerHTML = `
                     <i class="fa-solid fa-circle-xmark text-rose-500 text-sm shrink-0"></i>
                     <span>ไม่พบรหัสพนักงาน <strong>"${trimmed}"</strong> ในระบบ กรุณาตรวจสอบอีกครั้ง</span>
@@ -1329,6 +1146,9 @@
             }
         }
 
+        /* ===================================================================
+           4. SOUND EFFECTS (TONE.JS)
+           =================================================================== */
         function initAudio() {
             try {
                 if (typeof Tone !== 'undefined') {
@@ -1383,7 +1203,6 @@
                     synth.triggerAttackRelease('G5', '16n', now + 0.16);
                     synth.triggerAttackRelease('C6', '4n', now + 0.24);
                 } else if (type === 'wrong') {
-                    // เสียงออดเตือน 2 จังหวะโทนต่ำ ("ตื๊ด-ตื๊ด!") แยกจากเสียงตอนถูกอย่างชัดเจน
                     const buzzer = errorSynth || synth;
                     buzzer.triggerAttackRelease(['G3', 'Db3'], 0.13, now);
                     buzzer.triggerAttackRelease(['F3', 'B2'], 0.22, now + 0.17);
@@ -1400,7 +1219,7 @@
         }
 
         /* ===================================================================
-           4. UI HELPERS (VIEWS, MODALS, TOASTS)
+           5. UI HELPERS (VIEWS, MODALS, TOASTS)
            =================================================================== */
         function showView(viewId) {
             ['view-landing', 'view-host', 'view-player'].forEach(id => {
@@ -1453,7 +1272,7 @@
         }
 
         /* ===================================================================
-           5. CARD RENDERING (REAL IMAGE WITH CUSTOM 5S HD SVG FALLBACK)
+           6. CARD RENDERING (REAL IMAGE WITH CUSTOM 5S HD SVG FALLBACK)
            =================================================================== */
         const CARD_TEXT_LINES = {
             1: ['แยกของที่จำเป็น', 'ออกจากของที่ไม่จำเป็น', 'ทิ้งหรือจัดเก็บของที่ไม่ใช้'],
@@ -1463,10 +1282,6 @@
             5: ['ปฏิบัติอย่างต่อเนื่อง', 'จนเป็นนิสัยที่ดีของทุกคน', 'ในองค์กร']
         };
 
-        /**
-         * สร้าง SVG ความละเอียดสูงสำหรับป้ายทั้ง 10 รูป โดยคงรูปแบบ สีสัน
-         * และองค์ประกอบให้เหมือนภาพต้นฉบับทั้ง 10 รูปมากที่สุด
-         */
         function getCardSVGString(card, includeText = true) {
             if (card.side === 'A') {
                 const lines = CARD_TEXT_LINES[card.pairId] || [card.desc];
@@ -1498,9 +1313,7 @@
                 </svg>`;
             }
 
-            // Side B: ภาพประกอบทั้ง 5 รูป วาดใหม่ให้คมชัดและคงองค์ประกอบเดิม
             const svgs = {
-                // 2.png: กล่องสิ่งของไม่จำเป็น + ต้นไม้กระถางขาวด้านขวา
                 box: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
                     <defs>
                         <linearGradient id="boxWall" x1="0" y1="0" x2="0" y2="1">
@@ -1513,12 +1326,9 @@
                         </linearGradient>
                     </defs>
                     <rect width="800" height="500" rx="28" fill="#F8FAFC"/>
-                    <!-- Floor shadow -->
                     <ellipse cx="340" cy="462" rx="260" ry="18" fill="#CBD5E1" opacity="0.65"/>
                     <ellipse cx="680" cy="462" rx="72" ry="12" fill="#CBD5E1" opacity="0.65"/>
-                    <!-- Box interior -->
                     <polygon points="95,245 555,245 585,270 75,270" fill="url(#boxInside)"/>
-                    <!-- Tilted items sticking out of the box -->
                     <g transform="rotate(-24 140 240)">
                         <rect x="70" y="110" width="26" height="165" rx="4" fill="#1E4E4A"/>
                         <rect x="96" y="102" width="44" height="173" rx="4" fill="#EAB308"/>
@@ -1531,7 +1341,6 @@
                         <rect x="210" y="55" width="38" height="220" rx="5" fill="#DC2626"/>
                         <rect x="248" y="52" width="34" height="223" rx="4" fill="#1E293B"/>
                     </g>
-                    <!-- White document folder -->
                     <g transform="rotate(3 355 185)">
                         <rect x="282" y="52" width="185" height="230" rx="8" fill="#E5E7EB" stroke="#9CA3AF" stroke-width="3"/>
                         <rect x="296" y="64" width="160" height="208" rx="4" fill="#F3F4F6"/>
@@ -1539,22 +1348,18 @@
                         <line x1="318" y1="120" x2="425" y2="120" stroke="#94A3B8" stroke-width="6" stroke-linecap="round"/>
                         <line x1="318" y1="142" x2="405" y2="142" stroke="#CBD5E1" stroke-width="5" stroke-linecap="round"/>
                     </g>
-                    <!-- Blue pen -->
                     <g transform="rotate(14 435 215)">
                         <rect x="422" y="128" width="22" height="145" rx="8" fill="#1D4ED8"/>
                         <polygon points="422,128 433,98 444,128" fill="#94A3B8"/>
                     </g>
-                    <!-- Black Scissors -->
                     <g transform="rotate(24 530 175)">
                         <path d="M510,160 L495,280 L515,280 L525,170 Z" fill="#0284C7"/>
                         <path d="M530,160 L542,280 L522,280 L518,170 Z" fill="#1E293B"/>
                         <ellipse cx="496" cy="128" rx="26" ry="34" fill="none" stroke="#1E293B" stroke-width="15"/>
                         <ellipse cx="556" cy="134" rx="24" ry="32" fill="none" stroke="#1E293B" stroke-width="15"/>
                     </g>
-                    <!-- Cardboard Box Front -->
                     <rect x="75" y="255" width="510" height="205" rx="8" fill="url(#boxWall)" stroke="#9A6B35" stroke-width="3"/>
                     <rect x="75" y="255" width="510" height="14" fill="#DFB479" opacity="0.55"/>
-                    <!-- Label Plaque -->
                     <rect x="178" y="294" width="304" height="132" rx="6" fill="#F8F6F0" stroke="#D6D3D1" stroke-width="4"/>
                     <circle cx="192" cy="308" r="4" fill="#A8A29E"/>
                     <circle cx="468" cy="308" r="4" fill="#A8A29E"/>
@@ -1564,7 +1369,6 @@
                         <text x="330" y="352" text-anchor="middle" font-family="Prompt, Tahoma, sans-serif" font-size="44" font-weight="800" fill="#1E293B">สิ่งของ</text>
                         <text x="330" y="402" text-anchor="middle" font-family="Prompt, Tahoma, sans-serif" font-size="44" font-weight="800" fill="#1E293B">ไม่จำเป็น</text>
                     ` : ''}
-                    <!-- Potted Plant (Right) -->
                     <g transform="translate(610, 230)">
                         <ellipse cx="70" cy="70" rx="34" ry="52" fill="#2E7D32"/>
                         <ellipse cx="32" cy="95" rx="26" ry="40" transform="rotate(-38 32 95)" fill="#388E3C"/>
@@ -1576,7 +1380,6 @@
                     </g>
                 </svg>`,
 
-                // 4.png: ชั้นวางแฟ้มเอกสาร 6 เล่ม + กระถางต้นไม้ด้านซ้าย
                 binders: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
                     <defs>
                         <linearGradient id="shelfWood" x1="0" y1="0" x2="0" y2="1">
@@ -1588,7 +1391,6 @@
                     <rect x="48" y="458" width="704" height="16" rx="8" fill="#CBD5E1" opacity="0.6"/>
                     <polygon points="40,408 760,408 774,424 26,424" fill="#F0C98E"/>
                     <rect x="26" y="424" width="748" height="36" rx="4" fill="url(#shelfWood)"/>
-                    <!-- Plant Pot (Left) -->
                     <g transform="translate(54, 150)">
                         <ellipse cx="66" cy="82" rx="26" ry="62" fill="#2E7D32"/>
                         <ellipse cx="36" cy="104" rx="22" ry="52" transform="rotate(-32 36 104)" fill="#43A047"/>
@@ -1598,7 +1400,6 @@
                         <polygon points="16,162 116,162 102,266 30,266" fill="#C9A26B"/>
                         <rect x="10" y="152" width="112" height="22" rx="4" fill="#D8B37E"/>
                     </g>
-                    <!-- 6 Neat Binders -->
                     <polygon points="172,56 232,46 232,418 172,418" fill="#1E4E79"/>
                     <rect x="232" y="46" width="44" height="372" fill="#2563EB"/>
                     <rect x="246" y="90" width="16" height="110" rx="3" fill="#93C5FD" opacity="0.5"/>
@@ -1615,7 +1416,6 @@
                     `).join('')}
                 </svg>`,
 
-                // 6.png: ขวดสเปรย์สีฟ้า + ผ้าเช็ดสีฟ้าพับ 2 ชั้น + กระถางต้นไม้ขวา + สัญลักษณ์แววาว
                 spray: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
                     <defs>
                         <linearGradient id="bottleGrad" x1="0" y1="0" x2="1" y2="0">
@@ -1631,7 +1431,6 @@
                     <rect width="800" height="500" rx="28" fill="#FDFBF2"/>
                     <ellipse cx="260" cy="442" rx="165" ry="20" fill="#E5E0CE"/>
                     <ellipse cx="628" cy="442" rx="90" ry="16" fill="#E5E0CE"/>
-                    <!-- Spray Bottle -->
                     <g transform="translate(240, 36)">
                         <path d="M56,42 Q32,88 10,118 L28,128 Q54,96 76,56 Z" fill="#0B3B8C"/>
                         <path d="M40,16 L168,26 Q192,30 198,64 L106,64 L40,48 Z" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2"/>
@@ -1641,13 +1440,11 @@
                         <path d="M72,226 Q126,238 184,220 C188,262 190,295 190,330 C190,375 182,394 156,396 L96,396 C70,394 62,375 62,330 C62,285 66,255 72,226 Z" fill="url(#bottleGrad)"/>
                         <path d="M94,242 L94,368" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" opacity="0.35"/>
                     </g>
-                    <!-- Folded Blue Microfiber Cloth -->
                     <g transform="translate(80, 315)">
                         <path d="M12,72 L160,115 Q195,124 220,104 L288,60 Q302,48 286,38 L142,8 L12,48 Q0,58 12,72 Z" fill="#1D4ED8"/>
                         <path d="M12,44 L152,86 Q186,96 212,78 L286,36 Q298,26 278,16 L152,-22 Q132,-26 116,-16 L12,24 Q0,32 12,44 Z" fill="url(#clothTop)"/>
                         <path d="M84,54 L182,4" stroke="#1E40AF" stroke-width="4" opacity="0.45"/>
                     </g>
-                    <!-- Potted Plant (Right) -->
                     <g transform="translate(532, 95)">
                         <ellipse cx="96" cy="95" rx="28" ry="86" fill="#2E7D32"/>
                         <ellipse cx="56" cy="118" rx="26" ry="72" transform="rotate(-28 56 118)" fill="#388E3C"/>
@@ -1657,41 +1454,26 @@
                         <polygon points="34,205 158,205 142,340 50,340" fill="#E7E2D8" stroke="#D6D0C4" stroke-width="2"/>
                         <rect x="28" y="196" width="136" height="22" rx="4" fill="#EFECE6"/>
                     </g>
-                    <!-- Cleanliness Sparkles & Spray Mist (สัญลักษณ์แววาว สื่อถึงความสะอาด) -->
                     <g>
                         <circle cx="222" cy="64" r="5" fill="#38BDF8" opacity="0.8"/>
                         <circle cx="204" cy="52" r="4" fill="#7DD3FC" opacity="0.85"/>
                         <circle cx="198" cy="74" r="3.5" fill="#38BDF8" opacity="0.7"/>
                         <circle cx="182" cy="62" r="3" fill="#0EA5E9" opacity="0.65"/>
-
-                        <!-- Large Golden Sparkle (Top Left) -->
                         <path d="M160,112 Q166,144 198,150 Q166,156 160,188 Q154,156 122,150 Q154,144 160,112 Z" fill="#F59E0B"/>
                         <path d="M160,126 Q164,146 184,150 Q164,154 160,174 Q156,154 136,150 Q156,146 160,126 Z" fill="#FEF08A"/>
-
-                        <!-- Medium Sky-Blue Sparkle (Left above cloth) -->
                         <path d="M104,218 Q108,236 126,240 Q108,244 104,262 Q100,244 82,240 Q100,236 104,218 Z" fill="#0EA5E9"/>
-
-                        <!-- Large Golden Sparkle (Between bottle & plant) -->
                         <path d="M478,86 Q484,120 518,126 Q484,132 478,166 Q472,132 438,126 Q472,120 478,86 Z" fill="#F59E0B"/>
                         <path d="M478,101 Q482,122 503,126 Q482,130 478,151 Q474,130 453,126 Q474,122 478,101 Z" fill="#FEF08A"/>
-
-                        <!-- Small Blue Sparkle (Below center sparkle) -->
                         <path d="M510,164 Q513,178 527,181 Q513,184 510,198 Q507,184 493,181 Q507,178 510,164 Z" fill="#38BDF8"/>
-
-                        <!-- Medium Golden Sparkle (Top Right of plant) -->
                         <path d="M726,124 Q731,148 755,153 Q731,158 726,182 Q721,158 697,153 Q721,148 726,124 Z" fill="#F59E0B"/>
                         <path d="M726,135 Q729,150 744,153 Q729,156 726,171 Q723,156 708,153 Q723,150 726,135 Z" fill="#FEF08A"/>
-
-                        <!-- Small Sky-Blue Sparkle (Right of pot) -->
                         <path d="M736,214 Q739,226 751,229 Q739,232 736,244 Q733,232 721,229 Q733,226 736,214 Z" fill="#0EA5E9"/>
-
                         <circle cx="442" cy="212" r="5" fill="#FBBF24"/>
                         <circle cx="132" cy="196" r="4" fill="#38BDF8"/>
                         <circle cx="696" cy="108" r="4.5" fill="#38BDF8"/>
                     </g>
                 </svg>`,
 
-                // 8.png: โต๊ะทำงานคอมพิวเตอร์สะอาดเรียบร้อย + แท่นวางจอ + แก้วปากกา + กระถางต้นไม้
                 desk: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
                     <defs>
                         <linearGradient id="deskTopGrad" x1="0" y1="0" x2="0" y2="1">
@@ -1708,8 +1490,6 @@
                     <rect x="70" y="452" width="660" height="12" rx="6" fill="#CBD5E1" opacity="0.55"/>
                     <polygon points="75,355 725,355 745,428 55,428" fill="url(#deskTopGrad)"/>
                     <rect x="55" y="428" width="690" height="24" rx="4" fill="#C48F4B"/>
-
-                    <!-- Left: Metallic Pen Holder & 4 Colored Pens -->
                     <g>
                         <ellipse cx="143" cy="380" rx="46" ry="9" fill="#B58242" opacity="0.45"/>
                         <g transform="rotate(-14 122 285)">
@@ -1733,8 +1513,6 @@
                         <line x1="180" y1="286" x2="106" y2="376" stroke="#374151" stroke-width="2" opacity="0.35"/>
                         <rect x="101" y="280" width="84" height="8" rx="4" fill="#D1D5DB"/>
                     </g>
-
-                    <!-- Center: Wooden Monitor Riser & Computer Monitor -->
                     <g>
                         <ellipse cx="405" cy="380" rx="105" ry="10" fill="#B58242" opacity="0.45"/>
                         <polygon points="314,336 496,336 502,346 308,346" fill="#E6B97A"/>
@@ -1747,20 +1525,15 @@
                         <rect x="398" y="265" width="14" height="6" rx="2" fill="#E5E7EB"/>
                         <circle cx="522" cy="268" r="2.5" fill="#9CA3AF"/>
                     </g>
-
-                    <!-- Foreground: Wireless Keyboard & Mouse -->
                     <g>
                         <polygon points="222,392 452,392 468,416 206,416" fill="#1F2937" stroke="#111827" stroke-width="2"/>
                         <line x1="226" y1="398" x2="448" y2="398" stroke="#4B5563" stroke-width="3" stroke-dasharray="10 4"/>
                         <line x1="220" y1="405" x2="454" y2="405" stroke="#4B5563" stroke-width="3" stroke-dasharray="12 4"/>
                         <line x1="214" y1="412" x2="460" y2="412" stroke="#4B5563" stroke-width="3" stroke-dasharray="14 4"/>
-
                         <ellipse cx="548" cy="414" rx="28" ry="7" fill="#B58242" opacity="0.45"/>
                         <ellipse cx="548" cy="404" rx="26" ry="13" fill="#1F2937" stroke="#111827" stroke-width="2"/>
                         <line x1="548" y1="393" x2="548" y2="401" stroke="#6B7280" stroke-width="3" stroke-linecap="round"/>
                     </g>
-
-                    <!-- Right: Small Potted Green Plant -->
                     <g>
                         <ellipse cx="662" cy="380" rx="44" ry="8" fill="#B58242" opacity="0.45"/>
                         <ellipse cx="662" cy="212" rx="18" ry="54" fill="#2E7D32"/>
@@ -1773,11 +1546,9 @@
                     </g>
                 </svg>`,
 
-                // 10.png: เช็คลิสต์ + นาฬิกาฝั่งซ้าย | รูปคน 2 คน + วงกลมสีฟ้าเครื่องหมายถูกสีขาวฝั่งขวา
                 habit: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" class="w-full h-full">
                     <rect width="800" height="500" rx="28" fill="#FFF9F7"/>
                     <rect x="0" y="0" width="424" height="500" rx="24" fill="#EBF3FC"/>
-                    <!-- Clipboard -->
                     <g transform="rotate(-6 155 250)">
                         <rect x="44" y="42" width="224" height="416" rx="22" fill="#334155" stroke="#1E293B" stroke-width="8"/>
                         <rect x="66" y="72" width="180" height="362" rx="10" fill="#FFFFFF"/>
@@ -1789,7 +1560,6 @@
                             <line x1="142" y1="${y + 18}" x2="226" y2="${y + 18}" stroke="#334155" stroke-width="9" stroke-linecap="round"/>
                         `).join('')}
                     </g>
-                    <!-- Round Blue Wall Clock -->
                     <g transform="translate(324, 336)">
                         <circle cx="0" cy="0" r="118" fill="#2563EB" stroke="#1E3A8A" stroke-width="10"/>
                         <circle cx="0" cy="0" r="92" fill="#F8FAFC" stroke="#1E3A8A" stroke-width="5"/>
@@ -1801,14 +1571,12 @@
                         <line x1="0" y1="0" x2="54" y2="-36" stroke="#1E3A8A" stroke-width="10" stroke-linecap="round"/>
                         <circle cx="0" cy="0" r="10" fill="#1E3A8A"/>
                     </g>
-                    <!-- Two Navy Human Icons -->
                     <g fill="#073B6B">
                         <circle cx="516" cy="96" r="46"/>
                         <path d="M446,204 C446,166 476,154 516,154 C556,154 586,166 586,204 L586,338 C586,352 562,352 562,338 L562,226 L552,226 L552,446 C552,462 522,462 522,446 L522,340 L510,340 L510,446 C510,462 480,462 480,446 L480,226 L470,226 L470,338 C470,352 446,352 446,338 Z"/>
                         <circle cx="668" cy="96" r="46"/>
                         <path d="M598,204 C598,166 628,154 668,154 C708,154 738,166 738,204 L738,338 C738,352 714,352 714,338 L714,226 L704,226 L704,446 C704,462 674,462 674,446 L674,340 L662,340 L662,446 C662,462 632,462 632,446 L632,226 L622,226 L622,338 C622,352 598,352 598,338 Z"/>
                     </g>
-                    <!-- Sky-Blue Circle + White Checkmark Badge -->
                     <circle cx="708" cy="396" r="78" fill="#0EA5E9" stroke="#FFFFFF" stroke-width="6"/>
                     <path d="M670,398 L698,424 L748,368" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>`
@@ -1824,9 +1592,6 @@
             `;
         }
 
-        /**
-         * แปลงป้าย 5ส. เป็นไฟล์ PNG คมชัดระดับ HD (1000x625 px)
-         */
         function downloadCardPNG(cardId) {
             const card = CARDS_5S.find(c => c.id === cardId);
             if (!card) return;
@@ -1909,10 +1674,6 @@
             });
         }
 
-        /**
-         * แสดงรูปภาพจริงจาก GitHub (images1.png .. images10.png)
-         * หากยังไม่ได้อัปโหลดรูปภาพ ระบบจะสลับไปแสดงภาพ HD เวกเตอร์สำรองทันที
-         */
         function renderCardFrontHTML(card) {
             const fallbackId = `fb-${card.id}-${Math.random().toString(36).slice(2, 7)}`;
             return `
@@ -1964,7 +1725,7 @@
         }
 
         /* ===================================================================
-           6. HOST CONTROLLER LOGIC
+           7. HOST CONTROLLER LOGIC
            =================================================================== */
         function enterHostMode() {
             initAudio();
@@ -1993,7 +1754,7 @@
             generateHostQRCode(hostState.roomCode);
 
             try {
-                peer = new Peer(peerId);
+                peer = new Peer(peerId, PEER_ICE_CONFIG);
 
                 peer.on('open', () => {
                     const badge = document.getElementById('host-status-badge');
@@ -2001,11 +1762,20 @@
                     badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> พร้อมรับผู้เล่น (Online)';
                 });
 
+                peer.on('disconnected', () => {
+                    if (peer && !peer.destroyed) {
+                        peer.reconnect();
+                    }
+                });
+
                 peer.on('connection', (conn) => {
                     conn.on('data', (data) => handleHostReceiveData(conn, data));
                     conn.on('close', () => {
                         hostState.players = hostState.players.filter(p => p.id !== conn.peer);
                         updateHostUI();
+                    });
+                    conn.on('error', (err) => {
+                        console.warn('Host client conn error:', err);
                     });
                 });
 
@@ -2038,7 +1808,6 @@
                 correctLevel: QRCode.CorrectLevel.M
             });
 
-            // สร้าง QR Code ขนาดใหญ่สำหรับหน้าต่างขยายกลางจอ
             const qrLargeContainer = document.getElementById('qrcode-large');
             if (qrLargeContainer) {
                 qrLargeContainer.innerHTML = '';
@@ -2144,9 +1913,6 @@
             return copy;
         }
 
-        /**
-         * สุ่มลำดับการ์ด 10 ใบให้แต่ละคนไม่ซ้ำกันในรอบเดียวกัน และไม่ซ้ำรอบก่อนหน้า
-         */
         function generateUniqueCardOrder(usedSignatures, prevSignature = '') {
             let candidate = shuffleArray(CARDS_5S);
             let sig = candidate.map(c => c.id).join(',');
@@ -2193,7 +1959,6 @@
                 playSound('join');
                 showToast(`${cleanName} เข้าร่วมห้องแล้ว (${hostState.players.length}/${MAX_PLAYERS})`, 'info');
 
-                // หากเกมกำลังเล่นอยู่ ให้แจกกระดานสุ่มเฉพาะตัวให้คนที่เพิ่งเข้าทันที
                 if (hostState.phase === 'PLAYING') {
                     const usedSigs = new Set(hostState.players.map(p => p.lastOrderSig).filter(Boolean));
                     const { cards, signature } = generateUniqueCardOrder(usedSigs, '');
@@ -2235,7 +2000,6 @@
 
                 updateHostUI();
 
-                // หากทุกคนจับคู่ครบ 5/5 แล้ว ให้จบเกมทันที
                 if (hostState.phase === 'PLAYING' && hostState.players.length > 0 && hostState.players.every(pl => pl.finished)) {
                     finishHostRound('ผู้เล่นทุกคนจับคู่ครบทั้ง 5ส. แล้ว!');
                 }
@@ -2265,7 +2029,6 @@
             hostState.phase = 'COUNTDOWN';
             hostState.timeLeft = hostState.duration;
 
-            // รีเซ็ตคะแนนรอบใหม่สำหรับทุกคนในห้อง
             hostState.players.forEach(p => {
                 p.matchedCount = 0;
                 p.mistakes = 0;
@@ -2302,7 +2065,6 @@
             document.getElementById('host-phase-label').textContent = 'กำลังแข่งขัน (ป้ายเปิดแล้ว!)';
             document.getElementById('host-phase-label').className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
 
-            // สุ่มกระดาน 10 ใบให้แต่ละคนไม่ซ้ำกัน
             const usedSignatures = new Set();
             hostState.players.forEach(p => {
                 const { cards, signature } = generateUniqueCardOrder(usedSignatures, p.lastOrderSig);
@@ -2322,7 +2084,6 @@
                 }
             });
 
-            // จำลองการเล่นของผู้เล่นจำลอง (หากมี)
             simulateBotProgress();
 
             updateHostTimerDisplay();
@@ -2422,6 +2183,7 @@
 
             hostState.players.push({
                 id: `sim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                empId: '',
                 name: pickName,
                 conn: null,
                 isSim: true,
@@ -2488,7 +2250,6 @@
             document.getElementById('stat-matched-pairs').textContent = `${finishedCount} คน`;
             document.getElementById('stat-possible-pairs').textContent = `${activeCount} คน`;
 
-            // อัปเดตจำนวนและรายชื่อผู้เล่นในหน้าต่างขยาย QR Code กลางจอแบบเรียลไทม์
             const modalCountEl = document.getElementById('qr-modal-player-count');
             if (modalCountEl) {
                 modalCountEl.textContent = `${total} / ${MAX_PLAYERS}`;
@@ -2507,7 +2268,6 @@
                 }
             }
 
-            // อัปเดตรายชื่อพนักงานในห้อง
             const grid = document.getElementById('host-players-grid');
             if (total === 0) {
                 grid.innerHTML = `
@@ -2553,7 +2313,6 @@
                 return;
             }
 
-            // เรียงลำดับ 1..10: 1) จำนวนคู่ที่ถูกมากที่สุด 2) เวลาที่เร็วที่สุด 3) พลาดน้อยที่สุด
             const ranked = [...hostState.players].sort((a, b) => {
                 if (b.matchedCount !== a.matchedCount) return b.matchedCount - a.matchedCount;
                 const timeA = typeof a.elapsedSec === 'number' ? a.elapsedSec : 9999;
@@ -2604,8 +2363,40 @@
         }
 
         /* ===================================================================
-           7. PLAYER MOBILE LOGIC
+           8. PLAYER MOBILE LOGIC
            =================================================================== */
+        function scrollInputAboveKeyboard(el) {
+            if (!el) return;
+            setTimeout(() => {
+                try {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                } catch (e) {
+                    // Ignore
+                }
+            }, 220);
+        }
+
+        function toggleRoomCodeEdit(showInput) {
+            const banner = document.getElementById('scanned-room-banner');
+            const inputWrap = document.getElementById('room-code-input-wrap');
+            const roomInput = document.getElementById('input-room-code');
+            if (!banner || !inputWrap) return;
+
+            if (showInput) {
+                banner.classList.add('hidden');
+                banner.classList.remove('flex');
+                inputWrap.classList.remove('hidden');
+                if (roomInput) {
+                    roomInput.focus();
+                    scrollInputAboveKeyboard(roomInput);
+                }
+            } else {
+                banner.classList.remove('hidden');
+                banner.classList.add('flex');
+                inputWrap.classList.add('hidden');
+            }
+        }
+
         function enterPlayerMode(prefillRoom = '') {
             initAudio();
             loadEmployeeSheet();
@@ -2614,19 +2405,131 @@
             document.getElementById('player-screen-game').classList.add('hidden');
             document.getElementById('player-header-badge').classList.add('hidden');
 
-            if (prefillRoom) {
-                document.getElementById('input-room-code').value = prefillRoom.replace(/\D/g, '').slice(0, 4);
+            const cleanRoom = String(prefillRoom || '').replace(/\D/g, '').slice(0, 4);
+            if (cleanRoom.length === 4) {
+                document.getElementById('input-room-code').value = cleanRoom;
+                const labelEl = document.getElementById('scanned-room-label');
+                if (labelEl) labelEl.textContent = cleanRoom;
+                toggleRoomCodeEdit(false);
+            } else {
+                toggleRoomCodeEdit(true);
             }
+        }
+
+        function connectPlayerToHostWithRetry(roomCode, empId, playerName, submitBtn) {
+            const maxAttempts = 3;
+            let attempt = 0;
+            let finished = false;
+
+            const resetSubmitButton = () => {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม';
+            };
+
+            const tryAttempt = () => {
+                if (finished) return;
+                attempt++;
+                submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> กำลังเชื่อมต่อห้อง${attempt > 1 ? ` (ครั้งที่ ${attempt}/${maxAttempts})` : '...'}`;
+
+                if (peer) {
+                    try { peer.destroy(); } catch (e) {}
+                    peer = null;
+                }
+
+                try {
+                    peer = new Peer(PEER_ICE_CONFIG);
+                } catch (err) {
+                    finished = true;
+                    resetSubmitButton();
+                    showToast('เบราว์เซอร์ไม่รองรับการเชื่อมต่อห้อง กรุณาเปิดผ่าน Safari หรือ Chrome', 'error');
+                    return;
+                }
+
+                let attemptHandled = false;
+                const attemptTimer = setTimeout(() => {
+                    if (finished || attemptHandled) return;
+                    attemptHandled = true;
+                    if (attempt < maxAttempts) {
+                        tryAttempt();
+                    } else {
+                        finished = true;
+                        if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+                        resetSubmitButton();
+                        showToast('เชื่อมต่อห้องไม่สำเร็จ (5G/Wi-Fi) กรุณาตรวจสอบรหัสห้องบนจอใหญ่แล้วกดเข้าห้องอีกครั้ง', 'error');
+                    }
+                }, 4800);
+
+                peer.on('open', () => {
+                    if (finished || attemptHandled) return;
+                    const hostPeerId = `5s-match-room-${roomCode}`;
+                    const conn = peer.connect(hostPeerId, { reliable: true, serialization: 'json' });
+                    playerState.conn = conn;
+
+                    conn.on('open', () => {
+                        if (finished) return;
+                        finished = true;
+                        attemptHandled = true;
+                        clearTimeout(attemptTimer);
+                        resetSubmitButton();
+                        conn.send({ type: 'JOIN', empId: empId, name: playerName });
+                    });
+
+                    conn.on('data', (data) => handlePlayerReceiveData(data));
+
+                    conn.on('close', () => {
+                        const statusEl = document.getElementById('player-connection-status');
+                        statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span><span>หลุดการเชื่อมต่อกับห้อง</span>';
+                        if (!playerState.wasKicked && finished) {
+                            showToast('การเชื่อมต่อกับห้องถูกตัดขาด', 'warning');
+                        }
+                    });
+
+                    conn.on('error', (err) => {
+                        console.warn('Player conn error:', err);
+                    });
+                });
+
+                peer.on('error', (err) => {
+                    console.warn('Player PeerJS error:', err?.type, err);
+                    if (finished || attemptHandled) return;
+
+                    if (err && err.type === 'peer-unavailable') {
+                        finished = true;
+                        attemptHandled = true;
+                        clearTimeout(attemptTimer);
+                        resetSubmitButton();
+                        showToast(`ไม่พบห้องรหัส "${roomCode}" กรุณาตรวจสอบรหัสห้องล่าสุดบนจอใหญ่`, 'error');
+                        return;
+                    }
+
+                    attemptHandled = true;
+                    clearTimeout(attemptTimer);
+                    if (attempt < maxAttempts) {
+                        setTimeout(tryAttempt, 500);
+                    } else {
+                        finished = true;
+                        resetSubmitButton();
+                        showToast('ไม่สามารถเชื่อมต่อห้องได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', 'error');
+                    }
+                });
+            };
+
+            tryAttempt();
         }
 
         async function handlePlayerJoin(e) {
             e.preventDefault();
             initAudio();
 
+            if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                document.activeElement.blur();
+            }
+
             const roomCode = document.getElementById('input-room-code').value.trim();
             const empIdInput = document.getElementById('input-emp-id').value.trim();
 
             if (roomCode.length !== 4) {
+                toggleRoomCodeEdit(true);
                 showToast('กรุณากรอกรหัสห้อง 4 หลักให้ครบถ้วน', 'warning');
                 return;
             }
@@ -2669,62 +2572,12 @@
                 resolvedName = fallbackName;
             }
 
-            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> กำลังเชื่อมต่อห้อง...';
-
             playerState.roomCode = roomCode;
             playerState.empId = resolvedEmpId;
             playerState.name = resolvedName;
             playerState.wasKicked = false;
 
-            if (peer) {
-                peer.destroy();
-                peer = null;
-            }
-
-            try {
-                peer = new Peer();
-                peer.on('open', () => {
-                    const hostPeerId = `5s-match-room-${roomCode}`;
-                    const conn = peer.connect(hostPeerId, { reliable: true });
-                    playerState.conn = conn;
-
-                    const timeout = setTimeout(() => {
-                        if (!conn.open) {
-                            submitBtn.disabled = false;
-                            submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม';
-                            showToast('ไม่พบห้องรหัสนี้ กรุณาตรวจสอบรหัสห้องบนจอใหญ่อีกครั้ง', 'error');
-                        }
-                    }, 6000);
-
-                    conn.on('open', () => {
-                        clearTimeout(timeout);
-                        submitBtn.disabled = false;
-                        submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม';
-                        conn.send({ type: 'JOIN', empId: resolvedEmpId, name: resolvedName });
-                    });
-
-                    conn.on('data', (data) => handlePlayerReceiveData(data));
-
-                    conn.on('close', () => {
-                        const statusEl = document.getElementById('player-connection-status');
-                        statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span><span>หลุดการเชื่อมต่อกับห้อง</span>';
-                        if (!playerState.wasKicked) {
-                            showToast('การเชื่อมต่อกับห้องถูกตัดขาด', 'warning');
-                        }
-                    });
-                });
-
-                peer.on('error', (err) => {
-                    console.warn('Player PeerJS error:', err);
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม';
-                    showToast('ไม่สามารถเชื่อมต่อห้องได้ กรุณาตรวจสอบรหัสห้อง 4 หลัก', 'error');
-                });
-            } catch (err) {
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i> เข้าสู่ห้องเกม';
-                showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
-            }
+            connectPlayerToHostWithRetry(roomCode, resolvedEmpId, resolvedName, submitBtn);
         }
 
         function handlePlayerReceiveData(data) {
@@ -2802,7 +2655,7 @@
             document.getElementById('player-matched-banner').classList.add('hidden');
             document.getElementById('player-timeup-banner').classList.add('hidden');
 
-            renderPlayerBoard(false); // คว่ำป้ายทั้ง 10 ใบก่อน
+            renderPlayerBoard(false);
         }
 
         function startPlayerActiveBoard(cards, duration, timeLeft) {
@@ -2829,7 +2682,6 @@
             document.getElementById('player-matched-banner').classList.add('hidden');
             document.getElementById('player-timeup-banner').classList.add('hidden');
 
-            // วาดกระดานแบบคว่ำก่อนเล็กน้อย แล้วพลิกเปิดพร้อมกันทั้ง 10 ใบ
             renderPlayerBoard(false);
             setTimeout(() => {
                 playSound('go');
@@ -2875,14 +2727,12 @@
             grid.innerHTML = playerState.boardCards.map((card, idx) => `
                 <div id="pcard-${idx}" onclick="handlePlayerCardClick(${idx})" class="grid-card-scene">
                     <div class="grid-card-3d ${isFlippedUp ? 'is-flipped' : ''}">
-                        <!-- Back Face (5S Green Pattern) -->
                         <div class="grid-card-face card-back-pattern flex flex-col items-center justify-center p-2 border border-white/25">
                             <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/15 border border-white/30 flex items-center justify-center text-white font-black text-sm sm:text-base shadow-inner">
                                 5ส.
                             </div>
                             <span class="text-[10px] text-white/75 font-semibold mt-1">ป้ายที่ ${idx + 1}</span>
                         </div>
-                        <!-- Front Face (5S Card Image / HD Vector) -->
                         <div class="grid-card-face grid-card-front relative">
                             ${renderCardFrontHTML(card)}
                             <div id="pcard-badge-${idx}" class="hidden absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs shadow">
@@ -2900,7 +2750,6 @@
             const card = playerState.boardCards[idx];
             if (!card || playerState.matchedCardIds.has(card.id)) return;
 
-            // หากแตะซ้ำใบเดิม ให้ยกเลิกการเลือกใบนั้น
             if (playerState.selectedIndices.includes(idx)) {
                 playerState.selectedIndices = [];
                 document.getElementById(`pcard-${idx}`)?.classList.remove('is-selected');
@@ -2923,7 +2772,6 @@
                 const secondEl = document.getElementById(`pcard-${secondIdx}`);
 
                 if (firstCard.pairId === secondCard.pairId && firstCard.id !== secondCard.id) {
-                    // จับคู่ถูกต้อง!
                     playSound('match');
                     playerState.matchedCardIds.add(firstCard.id);
                     playerState.matchedCardIds.add(secondCard.id);
@@ -2960,7 +2808,6 @@
                         });
                     }
                 } else {
-                    // จับคู่ผิด!
                     playSound('wrong');
                     playerState.mistakes++;
                     firstEl?.classList.add('is-wrong', 'animate-shake');
@@ -2985,7 +2832,7 @@
         }
 
         /* ===================================================================
-           8. BUILT-IN MOBILE SIMULATOR (TEST 10-CARD BOARD ON HOST SCREEN)
+           9. BUILT-IN MOBILE SIMULATOR (TEST 10-CARD BOARD ON HOST SCREEN)
            =================================================================== */
         function openSimulatorModal() {
             simState.flipped = false;
@@ -3092,7 +2939,7 @@
         }
 
         /* ===================================================================
-           9. CONFETTI CELEBRATION EFFECT
+           10. CONFETTI CELEBRATION EFFECT
            =================================================================== */
         function fireConfetti() {
             const canvas = document.getElementById('confetti-canvas');
@@ -3139,7 +2986,7 @@
         }
 
         /* ===================================================================
-           10. INITIALIZATION ON PAGE LOAD (AUTO-JOIN VIA QR CODE ?room=XXXX)
+           11. INITIALIZATION ON PAGE LOAD (AUTO-JOIN VIA QR CODE ?room=XXXX)
            =================================================================== */
         window.addEventListener('DOMContentLoaded', () => {
             renderAnswerKeyModal();
