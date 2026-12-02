@@ -771,6 +771,7 @@
         let peer = null;
         let soundEnabled = true;
         let synth = null;
+        let errorSynth = null;
 
         const hostState = {
             roomCode: '',
@@ -1090,6 +1091,13 @@
                         }).toDestination();
                         synth.volume.value = -8;
                     }
+                    if (!errorSynth) {
+                        errorSynth = new Tone.PolySynth(Tone.Synth, {
+                            oscillator: { type: 'sawtooth' },
+                            envelope: { attack: 0.01, decay: 0.12, sustain: 0.25, release: 0.12 }
+                        }).toDestination();
+                        errorSynth.volume.value = -5;
+                    }
                 }
             } catch (e) {
                 // Ignore audio context restrictions
@@ -1124,7 +1132,13 @@
                     synth.triggerAttackRelease('G5', '16n', now + 0.16);
                     synth.triggerAttackRelease('C6', '4n', now + 0.24);
                 } else if (type === 'wrong') {
-                    synth.triggerAttackRelease(['Eb3', 'D3'], '8n', now);
+                    // เสียงออดเตือน 2 จังหวะโทนต่ำ ("ตื๊ด-ตื๊ด!") แยกจากเสียงตอนถูกอย่างชัดเจน
+                    const buzzer = errorSynth || synth;
+                    buzzer.triggerAttackRelease(['G3', 'Db3'], 0.13, now);
+                    buzzer.triggerAttackRelease(['F3', 'B2'], 0.22, now + 0.17);
+                    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                        navigator.vibrate([100, 50, 140]);
+                    }
                 } else if (type === 'timeup') {
                     synth.triggerAttackRelease('G4', '8n', now);
                     synth.triggerAttackRelease('C4', '2n', now + 0.18);
@@ -2642,9 +2656,11 @@
                 return;
             }
 
-            playSound('tick');
             playerState.selectedIndices.push(idx);
             document.getElementById(`pcard-${idx}`)?.classList.add('is-selected');
+            if (playerState.selectedIndices.length === 1) {
+                playSound('tick');
+            }
 
             if (playerState.selectedIndices.length === 2) {
                 playerState.isChecking = true;
@@ -2782,9 +2798,11 @@
                 return;
             }
 
-            playSound('tick');
             simState.selected.push(idx);
             document.getElementById(`simcard-${idx}`)?.classList.add('is-selected');
+            if (simState.selected.length === 1) {
+                playSound('tick');
+            }
 
             if (simState.selected.length === 2) {
                 simState.isChecking = true;
